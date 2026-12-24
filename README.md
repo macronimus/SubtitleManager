@@ -1,4 +1,10 @@
-# SubtitleManager
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/harbor-dark.svg">
+    <img src="assets/harbor-light.svg" alt="" width="44" height="44" align="absmiddle">
+  </picture>
+  SubtitleManager
+</h1>
 
 SubtitleManager scans library folders of Movies and TV shows then searches and downloads external subtitles.
 Use the web app to find missing languages, compare provider results and save
