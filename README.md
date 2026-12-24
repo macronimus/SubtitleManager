@@ -24,8 +24,10 @@ and limits each download run to ten items. Both schedules start disabled.
 
 ## Run with Docker Compose
 
-The example targets the **1.13.1** image. Use it once that tag is
-public. You won't need a GitHub account, a source checkout or a local build.
+The example uses `ghcr.io/macronimus/subtitlemanager:latest` for the latest
+stable release. While the package is private, sign in with `docker login ghcr.io`
+using an account with package access. Once it's public, you can pull the image
+without a GitHub account. No source checkout or local build is needed.
 
 You'll need Docker running Linux containers on an x86-64 host, Docker Compose
 v2 or newer, and at least one video folder accessible to Docker. Start with
@@ -46,7 +48,7 @@ to your trusted network and keep the port off the public internet.
 ```yaml
 services:
   subtitlemanager:
-    image: ghcr.io/macronimus/subtitlemanager:1.13.1
+    image: ghcr.io/macronimus/subtitlemanager:latest
     restart: unless-stopped
     ports:
       - "8000:8000"
@@ -108,23 +110,23 @@ After a mount change run `docker compose up -d` again.
 
 ## Back up and update
 
-1. Finish active jobs and run `docker compose stop`. Back up the entire
+1. Note the version shown in the app for rollback. Finish active jobs
+   and run `docker compose stop`. Back up the entire
    `config` volume with your Docker volume backup tool. Save `compose.yaml`
    privately and back up your media and subtitles separately.
    The app's subtitle backups have retention limits.
-2. In the same folder, change the image tag in `compose.yaml` to a published
-   version. Run `docker compose pull`, then `docker compose up -d` and
-   `docker compose ps`. Keeping the project name and container paths stable
-   lets the app reuse its volumes and library.
-3. Check storage warnings and rescan a folder. To roll back, stop the app,
-   restore the previous Compose file and matching configuration backup, then
-   run `docker compose up -d`. Avoid `docker compose down -v` because it
-   removes the named volumes.
+2. Leave `:latest` in `compose.yaml`. In the same folder, run `docker compose pull`,
+   then `docker compose up -d` and `docker compose ps`. Check for storage
+   warnings and rescan a folder.
+3. To roll back, stop the app, replace `latest` in `compose.yaml` with the
+   version you recorded and restore the matching configuration backup.
+   Run `docker compose pull` and `docker compose up -d`. Avoid
+   `docker compose down -v` because it removes the named volumes.
 
 ## Troubleshooting
 
-- **Pull denied or tag missing** — Check that the exact image tag is public
-  and that your host supports the published architecture.
+- **Pull denied or tag missing** — Check that the tag exists, your account
+  has access if the package is private, and your host supports the image.
 - **Page won't open** — Run `docker compose ps` and
   `docker compose logs --tail=80 subtitlemanager`. If port 8000 is in use,
   change the mapping to `8080:8000`, run `docker compose up -d`

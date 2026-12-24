@@ -1,6 +1,6 @@
 services:
   subtitlemanager:
-    image: ghcr.io/macronimus/subtitlemanager:1.13.1
+    image: ghcr.io/macronimus/subtitlemanager:latest
     restart: unless-stopped
     ports:
       - "8000:8000"
