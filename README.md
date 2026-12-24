@@ -22,7 +22,8 @@ subtitle and check the language, provider and score.
 ![Media Details comparing two subtitle samples and listing English and Slovenian matches](screenshots/search.png)
 
 **Schedule scans and downloads.** This example runs both every four hours
-and limits each download run to ten items. Both schedules start disabled.
+and limits each download run to ten items. You can change both schedules
+in **Settings → Automation**.
 
 ![Automation settings in the light theme showing schedules, download limits and the next run preview button](screenshots/automation.png)
 
@@ -84,11 +85,14 @@ The health check tests the API. The scan below checks your media mount.
 
 ## Check your first video
 
-1. On **Dashboard**, add the folders you mounted, such as `/media/Movies`
-   and `/media/TV Shows`.
-   Select your subtitle languages and click **Save and scan**. Look for your
-   video in **Media Library** and open its details. This check works without
-   a provider account.
+1. In the setup wizard, add your mounted folders, such as `/media/Movies`
+   and `/media/TV Shows`. Choose your subtitle languages and providers.
+   The wizard preselects **Fully automatic** for new installations. Saving
+   that choice schedules scans and downloads every six hours by default.
+   Choose **Manual** if you want to start each job yourself.
+   Select **Save and Scan** to open the Dashboard and scan the folders.
+   Look for your video in **Media Library**. This check works without a
+   provider account. **Save and Close** saves without starting a scan.
 2. In **Settings → Providers**, choose a provider supporting your video type
    and language. Save any required credentials. Under **Test a search**, select
    the provider, click **Choose media**, select your video and languages, then
@@ -96,8 +100,11 @@ The health check tests the API. The scan below checks your media mount.
    Depending on the provider, searches may send filenames, sizes or video hashes.
 3. In **Media Details → Subtitle candidates**, click **Search providers**.
    Choose a match, select **Download** and check for the new subtitle beside
-   the video. Matches depend on provider availability and coverage. Automatic
-   scans and downloads start disabled.
+   the video. Matches depend on provider availability and coverage.
+
+Reopen the wizard from **Help → Setup wizard**. Existing installations keep
+their settings. **Skip setup** and **Cancel** leave your configuration unchanged.
+For read-only mounts, skip the wizard and add folders in **Settings → Library**.
 
 ## Storage and permissions
 
