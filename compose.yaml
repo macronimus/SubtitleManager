@@ -3,7 +3,7 @@ services:
     image: ghcr.io/macronimus/subtitlemanager:1.13.0
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8000:8000"
+      - "8000:8000"
     volumes:
       - "${MEDIA_DIR:?Set MEDIA_DIR to an existing absolute media folder in .env}:/media:rw"
       # For separate libraries, replace the /media bind above with these two mounts.

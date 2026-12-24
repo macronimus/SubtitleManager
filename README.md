@@ -33,6 +33,10 @@ You'll need Docker running Linux containers on an x86-64 host, Docker Compose
 v2 or newer, and an existing folder of videos accessible to Docker. Start with
 a copy of one video. The example grants write access to the selected folder.
 
+The `8000:8000` mapping publishes port 8000 on all host interfaces by default.
+SubtitleManager has no sign-in screen and can modify files. Restrict access
+to your trusted network and keep the port off the public internet.
+
 1. Make a new folder called `subtitlemanager-home`. Save [compose.yaml](compose.yaml)
    there, or copy the example below into a file with that name.
 2. Save [.env.example](.env.example) as `.env` in the same folder. Set
@@ -46,7 +50,7 @@ services:
     image: ghcr.io/macronimus/subtitlemanager:1.13.0
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8000:8000"
+      - "8000:8000"
     volumes:
       - "${MEDIA_DIR:?Set MEDIA_DIR to an existing absolute media folder in .env}:/media:rw"
       # For separate libraries, replace the /media bind above with these two mounts.
@@ -69,11 +73,10 @@ docker compose up -d
 docker compose ps
 ```
 
-Once the service is **healthy**, open [http://127.0.0.1:8000](http://127.0.0.1:8000)
-on the Docker host. The health check tests the API. The scan below checks
-your media mount. Keep the web app on loopback because it has no sign-in
-screen and can modify files. For a remote host, use a trusted tunnel such as
-`ssh -L 8000:127.0.0.1:8000 user@your-host` and open the same URL locally.
+Once the service is **healthy**, open [http://localhost:8000](http://localhost:8000)
+on the Docker host. From another device on your network, use
+`http://<host-ip>:8000` with the LAN address of your NAS or Docker host.
+The health check tests the API. The scan below checks your media mount.
 
 ## Check your first video
 
@@ -129,8 +132,8 @@ After a mount change run `docker compose up -d` again.
   and that your host supports the published architecture.
 - **Page won't open** — Run `docker compose ps` and
   `docker compose logs --tail=80 subtitlemanager`. If port 8000 is in use,
-  change the mapping to `127.0.0.1:8080:8000`, run `docker compose up -d`
-  and open port 8080.
+  change the mapping to `8080:8000`, run `docker compose up -d`
+  and use port 8080 in the browser.
 - **Empty scan** — Check the host folder exists, Docker can access it and the
   selected path starts with `/media`. Videos under 100 MB are skipped by
   default. For a small sample, set **Settings → Library → Scanning → Minimum
