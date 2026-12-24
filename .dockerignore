@@ -1,0 +1,16 @@
+# Only send runtime inputs. Nested __pycache__ files can embed host paths.
+**
+!requirements.txt
+!docker/install_subsyncer.py
+!backend/*.py
+!execution/*.py
+!frontend/*.html
+!frontend/*.css
+!frontend/*.js
+!frontend/modules/*.js
+!frontend/*.ico
+!frontend/*.png
+!frontend/*.svg
+!CHANGELOG.md
+!LICENSE
+!docs/ABOUT.md

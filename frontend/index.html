@@ -1,0 +1,1866 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="studio-dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SubtitleManager - Automation Dashboard</title>
+    <link rel="stylesheet" href="styles.css?v=studio-3">
+    <link rel="stylesheet" href="studio.css?v=studio-3">
+    <link rel="stylesheet" href="setup.css">
+    <link rel="icon" sizes="16x16 32x32 48x48" href="favicon.ico">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="favicon.svg?v=4">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <meta name="description" content="Automated subtitle downloading and management.">
+</head>
+
+<body>
+    <div class="container" id="app-shell" data-page-focus-target tabindex="-1">
+        <div id="storage-error-banner" class="storage-error-banner hidden" role="alert" aria-live="polite"></div>
+        <header class="header">
+            <div class="flex gap-md align-center">
+                <div class="flex gap-sm align-center">
+                    <span class="app-icon" aria-hidden="true"></span>
+                    <div class="flex flex-column">
+                        <h1>SubtitleManager</h1>
+                        <span id="app-version" class="app-version text-tertiary font-size-xs">v0.0.0</span>
+                    </div>
+                </div>
+            </div>
+            <div class="nav">
+                <div id="settings-nav-actions" class="settings-nav-actions hidden">
+                    <span id="settings-unsaved-indicator" class="settings-unsaved-indicator">Unsaved changes</span>
+                    <div class="settings-nav-buttons">
+                        <button id="btn-settings-save-top" class="btn btn-settings-action" data-action="save-settings" disabled>Save</button>
+                        <button id="btn-settings-cancel-top" class="btn btn-settings-action" data-action="cancel-settings" disabled>Cancel</button>
+                    </div>
+                </div>
+                <span id="settings-nav-separator" class="settings-nav-separator hidden">|</span>
+                <div class="nav-main">
+                    <button id="nav-dashboard" class="btn btn-secondary" data-action="show-tab" data-tab="dashboard">Dashboard</button>
+                    <button id="nav-settings" class="btn btn-secondary" data-action="show-tab" data-tab="settings">Settings</button>
+                    <button id="nav-help" class="btn btn-secondary" data-action="show-tab" data-tab="help">Help</button>
+                    <button id="nav-about" class="btn btn-secondary" data-action="show-tab" data-tab="about">About</button>
+                </div>
+                <div class="theme-picker" id="theme-picker">
+                    <button class="theme-toggle theme-toggle-sm" data-action="toggle-theme" title="Toggle Light/Dark Mode"
+                        id="theme-toggle-btn" aria-label="Toggle light or dark theme">
+                        <svg id="theme-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                        </svg>
+                    </button>
+                    <button class="theme-menu-toggle" id="theme-menu-toggle-btn" type="button"
+                        title="Select theme" aria-label="Select theme" aria-haspopup="menu" aria-expanded="false"
+                        aria-controls="theme-menu">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+                    <div class="theme-menu hidden" id="theme-menu" role="menu" aria-label="Theme selection">
+                        <button type="button" class="theme-menu-option" role="menuitemradio" aria-checked="false"
+                            data-theme-value="studio-dark">Studio Dark</button>
+                        <button type="button" class="theme-menu-option" role="menuitemradio" aria-checked="false"
+                            data-theme-value="studio-light">Studio Light</button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Dashboard Tab -->
+        <div id="dashboard-tab" class="tab-content">
+            <div class="card-grid mb-lg">
+                <div class="card">
+                    <h3>Media Library</h3>
+                    <p id="dashboard-summary-status" class="small text-tertiary" aria-live="polite">Loading cached counts…</p>
+                    <p id="stats-total" class="stats-value">— files</p>
+                    <div id="stats-library-summary" class="library-summary">
+                        <p class="text-secondary">Loading cached library counts…</p>
+                    </div>
+                    <p id="library-setup-status" class="text-secondary small" role="status">Loading library settings…</p>
+                    <div id="library-sources" class="text-secondary small hidden"></div>
+                    <fieldset id="library-setup" class="hidden">
+                        <legend>Set up your library</legend>
+                        <div id="setup-folders"></div>
+                        <div id="setup-languages"></div>
+                        <div class="setup-actions">
+                            <span id="setup-providers" class="small"></span>
+                            <button class="btn btn-secondary btn-sm" data-action="review-providers">Review providers</button>
+                        </div>
+                        <div class="setup-actions">
+                            <button class="btn btn-secondary btn-sm" id="setup-cancel" data-action="cancel-settings">Cancel</button>
+                            <button class="btn btn-secondary btn-sm" id="setup-save" data-action="save-settings">Save</button>
+                            <button class="btn btn-primary btn-sm" id="setup-scan" data-action="setup-scan">Scan</button>
+                        </div>
+                    </fieldset>
+                    <div id="library-actions" class="dashboard-actions library-actions hidden">
+                        <div class="library-actions-left">
+                            <button class="btn btn-secondary" data-action="scan-media" id="btn-scan">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <path d="m21 21-4.35-4.35"></path>
+                                </svg>
+                                Scan
+                            </button>
+                            <button class="btn btn-secondary" data-action="deep-scan-media" id="btn-deep-scan">
+                                Deep Scan
+                            </button>
+                        </div>
+                        <div class="library-actions-right">
+                            <button class="btn btn-secondary" data-action="download-all" id="btn-download-all">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="7 10 12 15 17 10"></polyline>
+                                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                                </svg>
+                                Download All
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3>Automation</h3>
+                    <p id="stats-scan-status" class="text-secondary automation-status-line">
+                        <span id="stats-scan-enabled-badge" class="badge automation-inline-badge badge-secondary">—</span>
+                        <span id="stats-scan-runtime">Scan: —</span>
+                    </p>
+                    <p id="stats-download-status" class="text-secondary automation-status-line">
+                        <span id="stats-download-enabled-badge" class="badge automation-inline-badge badge-secondary">—</span>
+                        <span id="stats-download-runtime">Download: —</span>
+                    </p>
+                    <p id="stats-last-scan-run" class="text-secondary">Last Scan: —</p>
+                    <p id="stats-last-download-run" class="text-secondary">Last Download: —</p>
+                    <div class="dashboard-actions">
+                        <button class="btn btn-secondary" data-action="trigger-automation-scan" id="btn-trigger-scan">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                            </svg>
+                            Run Scan Now
+                        </button>
+                        <button class="btn btn-secondary" data-action="trigger-automation-download" id="btn-trigger-download">
+                            Run Download Now
+                        </button>
+                    </div>
+                </div>
+                <div class="card" id="automation-queue-card">
+                    <div class="queue-header-row">
+                        <h3>Automation Queue</h3>
+                        <p class="stats-value queue-total-line">
+                            <span class="queue-total-prefix">Pending:</span>
+                            <span id="stats-queue-combined-pending-total">—</span>
+                        </p>
+                    </div>
+                    <div class="queue-matrix" role="table" aria-label="Automation queue breakdown">
+                        <div class="queue-matrix-cell queue-matrix-column-label queue-matrix-column-label-blank" role="columnheader" aria-hidden="true"></div>
+                        <div class="queue-matrix-cell queue-matrix-column-label" role="columnheader">Backlog</div>
+                        <div class="queue-matrix-cell queue-matrix-column-label" role="columnheader">Upgrade</div>
+
+                        <div class="queue-matrix-cell queue-matrix-row-label" role="rowheader">Eligible now</div>
+                        <div id="stats-queue-missing-eligible" class="queue-matrix-cell queue-matrix-value" role="cell">—</div>
+                        <div id="stats-queue-upgrade-eligible" class="queue-matrix-cell queue-matrix-value" role="cell">—</div>
+
+                        <div class="queue-matrix-cell queue-matrix-row-label" role="rowheader">Blocked by backoff</div>
+                        <div id="stats-queue-missing-blocked-backoff" class="queue-matrix-cell queue-matrix-value" role="cell">—</div>
+                        <div id="stats-queue-upgrade-blocked-backoff" class="queue-matrix-cell queue-matrix-value" role="cell">—</div>
+
+                        <div class="queue-matrix-cell queue-matrix-row-label" role="rowheader">Blocked by release age</div>
+                        <div id="stats-queue-missing-blocked-age" class="queue-matrix-cell queue-matrix-value" role="cell">—</div>
+                        <div id="stats-queue-upgrade-blocked-age" class="queue-matrix-cell queue-matrix-value" role="cell">—</div>
+
+                        <div class="queue-matrix-cell queue-matrix-row-label" role="rowheader">Retired</div>
+                        <div id="stats-queue-missing-retired" class="queue-matrix-cell queue-matrix-value" role="cell">—</div>
+                        <div id="stats-queue-upgrade-retired" class="queue-matrix-cell queue-matrix-value" role="cell">—</div>
+
+                        <div class="queue-matrix-cell queue-matrix-row-label queue-matrix-row-label-total" role="rowheader">Pending total</div>
+                        <div id="stats-queue-missing-pending-total" class="queue-matrix-cell queue-matrix-value queue-matrix-value-total" role="cell">—</div>
+                        <div id="stats-queue-upgrade-pending-total" class="queue-matrix-cell queue-matrix-value queue-matrix-value-total" role="cell">—</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3>Activity</h3>
+                    <p id="activity-status" class="stats-value">Idle</p>
+                    <p id="activity-detail" class="text-secondary">—</p>
+                    <div class="dashboard-actions">
+                        <button class="btn btn-secondary" data-action="stop-scan" id="btn-stop-scan" disabled>Stop</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="mobile-lite-section" class="card mobile-lite-card mb-lg hidden">
+                <div class="flex align-center justify-between">
+                    <h3>Mobile Quick Actions</h3>
+                    <span class="badge badge-info mobile-lite-mode-chip">Lite</span>
+                </div>
+                <div id="mobile-lite-stats" class="mobile-lite-stats mt-sm"></div>
+                <div class="mobile-lite-search-row mt-md">
+                    <input
+                        id="mobile-lite-query"
+                        type="text"
+                        class="mobile-lite-query-input"
+                        placeholder="Search media..."
+                        aria-label="Search media for quick actions"
+                        data-action="mobile-lite-query-input">
+                    <button id="btn-mobile-lite-query-clear" class="btn btn-secondary btn-sm" data-action="clear-mobile-lite-query" disabled>Clear</button>
+                </div>
+                <div id="mobile-lite-results" class="mobile-lite-results mt-md">
+                    <p class="text-secondary">Search media name or path to run manual subtitle actions.</p>
+                </div>
+            </div>
+
+            <div class="card mt-lg mb-lg collapsible-section" id="logs-section">
+                <div class="flex align-center justify-between">
+                    <div class="flex align-center gap-sm">
+                        <svg id="logs-chevron" class="chevron-icon cursor-pointer" width="16" height="16" viewBox="0 0 24 24"
+                            fill="none" stroke="currentColor" stroke-width="2" data-action="toggle-logs" title="Collapse/Expand System Logs">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                        <h3>System Logs</h3>
+                    </div>
+                    <div class="log-controls flex gap-sm">
+                        <select id="log-level-filter" class="form-select form-select-sm" data-action="log-filter-change" title="Log level">
+                            <option value="">All</option>
+                            <option value="ERROR">Error+</option>
+                            <option value="WARNING">Warning+</option>
+                            <option value="INFO">Info+</option>
+                            <option value="ACTIVITY">Activity only</option>
+                            <option value="DEBUG">Debug+</option>
+                        </select>
+                        <details id="log-domain-details" class="log-domain-details">
+                            <summary id="log-domain-summary" class="btn btn-secondary btn-sm" title="Log sources">Sources: All</summary>
+                            <div class="log-domain-menu">
+                                <label class="log-domain-option">
+                                    <input type="checkbox" id="log-domain-all" data-action="toggle-all-log-domains">
+                                    <span>All</span>
+                                </label>
+                                <div class="log-domain-separator"></div>
+                                <label class="log-domain-option">
+                                    <input type="checkbox" class="log-domain-item" data-domain="app" data-action="log-domain-selection-change">
+                                    <span>app</span>
+                                </label>
+                                <label class="log-domain-option">
+                                    <input type="checkbox" class="log-domain-item" data-domain="api" data-action="log-domain-selection-change">
+                                    <span>api</span>
+                                </label>
+                                <label class="log-domain-option">
+                                    <input type="checkbox" class="log-domain-item" data-domain="scan" data-action="log-domain-selection-change">
+                                    <span>scan</span>
+                                </label>
+                                <label class="log-domain-option">
+                                    <input type="checkbox" class="log-domain-item" data-domain="download" data-action="log-domain-selection-change">
+                                    <span>download</span>
+                                </label>
+                                <label class="log-domain-option">
+                                    <input type="checkbox" class="log-domain-item" data-domain="subliminal" data-action="log-domain-selection-change">
+                                    <span>subliminal</span>
+                                </label>
+                                <label class="log-domain-option">
+                                    <input type="checkbox" class="log-domain-item" data-domain="scheduler" data-action="log-domain-selection-change">
+                                    <span>scheduler</span>
+                                </label>
+                                <label class="log-domain-option">
+                                    <input type="checkbox" class="log-domain-item" data-domain="storage" data-action="log-domain-selection-change">
+                                    <span>storage</span>
+                                </label>
+                            </div>
+                        </details>
+                        <input
+                            id="log-query"
+                            type="text"
+                            class="log-query-input"
+                            placeholder="Search logs..."
+                            aria-label="Search logs"
+                            title="Supports multi-word AND search and quoted phrases, e.g. &quot;next run&quot; scheduler"
+                            data-action="log-query-input"
+                            data-keydown-action="log-query-keydown">
+                        <button id="btn-log-query-clear" class="btn btn-secondary btn-sm" data-action="clear-log-query" disabled>Clear</button>
+                        <div class="log-divider"></div>
+                        <button class="btn btn-secondary btn-sm" id="btn-log-autoscroll"
+                            data-action="toggle-auto-scroll">Auto Scroll: On</button>
+                        <button class="btn btn-secondary btn-sm" id="btn-log-wrap" data-action="toggle-log-wrap">Wrap:
+                            Off</button>
+                        <button class="btn btn-secondary btn-sm" data-action="load-logs">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                            </svg>
+                            Refresh
+                        </button>
+                        <div class="log-divider"></div>
+                        <button class="btn btn-secondary btn-sm" data-action="open-log-history">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <polyline points="15 3 21 3 21 9"></polyline>
+                                <polyline points="9 21 3 21 3 15"></polyline>
+                                <line x1="21" y1="3" x2="14" y2="10"></line>
+                                <line x1="3" y1="21" x2="10" y2="14"></line>
+                            </svg>
+                            Expand View
+                        </button>
+                    </div>
+                </div>
+                <div id="logs-content" class="collapsible-content mt-md">
+                    <div id="log-viewer" class="log-viewer">
+                        <div class="log-entry">Loading logs...</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card collapsible-section" id="media-section" tabindex="-1" aria-label="Media Files">
+                <div class="flex align-center gap-sm">
+                    <svg id="media-chevron" class="chevron-icon cursor-pointer" width="16" height="16" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" data-action="toggle-media-files" title="Collapse/Expand Media Files">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                    <h3>Media Files</h3>
+                </div>
+                <div id="media-content" class="collapsible-content">
+                    <!-- Filter & Sort Bar -->
+                    <div class="filter-bar mt-md">
+                        <div class="filter-group">
+                            <label for="filter-type" class="small text-secondary">Type:</label>
+                            <select id="filter-type" class="form-select form-select-sm" data-action="apply-filters-change">
+                                <option value="all" data-base-label="All">All</option>
+                                <option value="movie" data-base-label="Movies">Movies</option>
+                                <option value="episode" data-base-label="TV Shows">TV Shows</option>
+                                <option value="video" data-base-label="Unrecognized">Unrecognized</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="filter-status" class="small text-secondary">
+                                Status:
+                            </label>
+                            <select id="filter-status" class="form-select form-select-sm" data-action="apply-filters-change">
+                                <option value="all" data-base-label="All Status">All Status</option>
+                                <option value="missing" data-base-label="Missing Subtitles">Missing Subtitles</option>
+                                <option value="partial" data-base-label="Partial Subtitles">Partial Subtitles</option>
+                                <option value="has" data-base-label="Has Subtitles">Has Subtitles</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="filter-age" class="small text-secondary">Age:</label>
+                            <select id="filter-age" class="form-select form-select-sm" data-action="apply-filters-change">
+                                <option value="all">Any Time</option>
+                                <option value="today">Today</option>
+                                <option value="week">Last 7 Days</option>
+                                <option value="month">Last 30 Days</option>
+                                <option value="custom">Custom</option>
+                            </select>
+                        </div>
+                        <div id="filter-age-custom-wrap" class="filter-group hidden">
+                            <label for="filter-age-custom-input" class="small text-secondary" title="Allowed: N or N[d|w|m|y]. Examples: 7, 14d, 2w, 6m, 1y">Custom:</label>
+                            <input id="filter-age-custom-input" type="text" value="6m" class="form-select form-select-sm filter-age-custom-single" placeholder="e.g. 6m" title="Allowed: N or N[d|w|m|y]. Examples: 7, 14d, 2w, 6m, 1y" data-action="apply-filters-input">
+                        </div>
+                        <div class="filter-group filter-query-group">
+                            <label for="filter-query" class="small text-secondary">Search:</label>
+                            <input
+                                id="filter-query"
+                                type="text"
+                                class="filter-query-input"
+                                placeholder="Filter by media name..."
+                                data-action="apply-filters-input"
+                                data-keydown-action="handle-filter-query-keydown">
+                            <button id="btn-filter-query-clear" class="btn btn-secondary btn-sm" data-action="clear-filter-query" disabled>Clear</button>
+                        </div>
+                        <div class="spacer"></div>
+                        <div class="filter-group">
+                            <label for="sort-by" class="small text-secondary">Sort:</label>
+                            <select id="sort-by" class="form-select form-select-sm" data-action="apply-filters-change">
+                                <option value="name-asc">Name (A-Z)</option>
+                                <option value="name-desc">Name (Z-A)</option>
+                                <option value="date-new">Recently Modified</option>
+                                <option value="date-old">Oldest Created</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="flex align-center justify-between gap-sm mb-md">
+                        <p id="media-page-info" class="text-secondary small mb-0" aria-live="polite"></p>
+                        <div class="filter-group">
+                            <label for="media-page-size" class="small text-secondary">Per page</label>
+                            <select id="media-page-size" class="form-select form-select-sm" data-action="apply-filters-change">
+                                <option value="25">25</option>
+                                <option value="50" selected>50</option>
+                                <option value="100">100</option>
+                            </select>
+                            <button id="btn-media-prev" class="btn btn-secondary btn-sm" data-action="media-page" data-direction="-1" disabled>Prev</button>
+                            <button id="btn-media-next" class="btn btn-secondary btn-sm" data-action="media-page" data-direction="1" disabled>Next</button>
+                        </div>
+                    </div>
+                    <div class="media-selection flex align-center gap-sm mb-md">
+                        <button id="media-select-filtered" class="btn btn-secondary btn-sm" data-action="media-select-filtered" disabled>Select all filtered</button>
+                        <button id="media-clear-selection" class="btn btn-secondary btn-sm" data-action="media-clear-selection" disabled>Clear selection</button>
+                        <span id="media-selection-count" class="text-secondary small" aria-live="polite">0 selected</span>
+                        <button id="media-download-selected" class="btn btn-primary btn-sm" data-action="media-download-selected" disabled>Download selected</button>
+                    </div>
+                    <div id="media-list" class="media-container grid gap-md">
+                        <div class="media-item">
+                            <p class="text-secondary">Loading detailed media after cached counts…</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-lg collapsible-section collapsed" id="ignored-section" tabindex="-1">
+                <div class="flex align-center justify-between">
+                    <div class="flex align-center gap-sm">
+                        <svg id="ignored-chevron" class="chevron-icon cursor-pointer" width="16" height="16" viewBox="0 0 24 24"
+                            fill="none" stroke="currentColor" stroke-width="2" data-action="toggle-ignored" title="Collapse/Expand Ignored Items">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                        <h3>Ignored Items</h3>
+                    </div>
+                    <div>
+                        <button class="btn btn-secondary btn-sm" data-action="open-ignore-viewer">Open Ignore Viewer</button>
+                    </div>
+                </div>
+                <div id="ignored-content" class="collapsible-content mt-md">
+                    <div id="ignored-list" class="ignored-list">
+                        <div class="media-item">
+                            <p class="text-secondary">Loading ignored items…</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <section class="card mt-lg collapsible-section collapsed" id="health-section" aria-labelledby="health-heading">
+                <div class="flex align-center justify-between gap-sm health-heading-row">
+                    <h3 id="health-heading">
+                        <button type="button" class="flex align-center gap-sm cursor-pointer" id="health-toggle" aria-expanded="false" aria-controls="health-list">
+                            <svg class="chevron-icon" width="16" height="16" viewBox="0 0 24 24"
+                                fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                            Subtitle Health
+                        </button>
+                    </h3>
+                    <div class="worklist-heading-badges" aria-live="polite">
+                        <span id="health-count-all" class="badge badge-info" title="All subtitles in this view."></span>
+                        <span id="health-count-healthy" class="badge badge-success" title="No problems found."></span>
+                        <span id="health-count-review" class="badge badge-warning" title="Possible problems to check."></span>
+                        <span id="health-count-confirmed" class="badge health-confirmed" title="Verified subtitle problems."></span>
+                        <span id="health-count-pending" class="badge" title="Waiting for a health check."></span>
+                        <span id="health-count-accepted" class="badge" title="Marked as acceptable."></span>
+                        <span id="health-count-recovered" class="badge" title="Fixed in the last 30 days."></span>
+                    </div>
+                </div>
+                <div id="health-list" class="collapsible-content">
+                    <div class="filter-bar mt-md">
+                        <div class="filter-group">
+                            <label for="health-status" class="small text-secondary">Status:</label>
+                            <select id="health-status" class="form-select form-select-sm"></select>
+                        </div>
+                        <div class="filter-group filter-query-group">
+                            <label for="health-query" class="small text-secondary">Search:</label>
+                            <input id="health-query" class="filter-query-input" type="search" maxlength="200" placeholder="Media, language or finding">
+                            <button class="btn btn-secondary btn-sm" id="health-query-clear" disabled>Clear</button>
+                        </div>
+                        <div class="spacer"></div>
+                        <button class="btn btn-secondary btn-sm" id="health-refresh">Refresh</button>
+                    </div>
+                    <div class="flex align-center justify-between gap-sm mb-md">
+                        <p id="health-range" class="text-secondary small mb-0" aria-live="polite"></p>
+                        <div class="filter-group">
+                            <label for="health-page-size" class="small text-secondary">Per page</label>
+                            <select id="health-page-size" class="form-select form-select-sm">
+                                <option value="25" selected>25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </select>
+                            <button class="btn btn-secondary btn-sm" id="health-prev" disabled>Prev</button>
+                            <button class="btn btn-secondary btn-sm" id="health-next" disabled>Next</button>
+                        </div>
+                    </div>
+                    <div class="media-selection flex align-center gap-sm mb-md">
+                        <button class="btn btn-secondary btn-sm" id="health-select" disabled>Select confirmed on page</button>
+                        <button class="btn btn-secondary btn-sm" id="health-clear" disabled>Clear selection</button>
+                        <span id="health-selection-count" class="text-secondary small" aria-live="polite">0 selected</span>
+                        <button class="btn btn-primary btn-sm" id="health-preview" disabled>Preview selected</button>
+                    </div>
+                    <div id="health-output" role="status"></div>
+                    <div class="worklist-table-wrap">
+                        <table class="worklist-table health-table">
+                            <thead><tr><th aria-label="Select"></th>
+                                <th>Media</th><th>Lang</th><th>Finding</th><th>Evidence</th><th>Status</th><th>Actions</th></tr></thead>
+                            <tbody id="health-rows"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <div class="card mt-lg collapsible-section collapsed" id="worklist-section">
+                <div class="flex align-center justify-between worklist-section-heading">
+                    <div class="flex align-center gap-sm">
+                        <svg id="worklist-chevron" class="chevron-icon cursor-pointer" width="16" height="16" viewBox="0 0 24 24"
+                            fill="none" stroke="currentColor" stroke-width="2" data-action="toggle-worklist" title="Collapse/Expand Missing and Upgrade worklist">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                        <h3>Missing / Upgrade</h3>
+                    </div>
+                    <div class="worklist-heading-badges" aria-live="polite">
+                        <span id="worklist-total-badge" class="badge badge-info" title="One target per video and language.">Loading…</span>
+                        <span id="worklist-missing-badge" class="badge badge-warning" title="No matching subtitle.">Missing —</span>
+                        <span id="worklist-upgrade-badge" class="badge badge-secondary" title="A better subtitle may be available.">Upgrades —</span>
+                    </div>
+                </div>
+                <div id="worklist-content" class="collapsible-content mt-md">
+                    <div class="worklist-toolbar">
+                        <div class="worklist-filters">
+                            <label class="worklist-control">Search
+                                <input id="worklist-query" type="search" maxlength="300" placeholder="Search media or language" data-action="worklist-query-input" aria-label="Search worklist">
+                            </label>
+                            <label class="worklist-control worklist-toggle-control">
+                                <input id="worklist-include-upgrades" type="checkbox" data-action="worklist-filter-change">
+                                <span>Include upgrades</span>
+                            </label>
+                            <label class="worklist-control">Language
+                                <select id="worklist-language" data-action="worklist-filter-change">
+                                    <option value="all">All languages</option>
+                                </select>
+                            </label>
+                            <label class="worklist-control">Status
+                                <select id="worklist-status" data-action="worklist-filter-change">
+                                    <option value="all">All statuses</option>
+                                    <option value="eligible">Eligible now</option>
+                                    <option value="blocked_backoff">Blocked by backoff</option>
+                                    <option value="blocked_age">Blocked by release age</option>
+                                    <option value="retired">Retired</option>
+                                </select>
+                            </label>
+                            <label class="worklist-control">Media type
+                                <select id="worklist-media-type" data-action="worklist-filter-change">
+                                    <option value="all">All types</option>
+                                    <option value="movie">Movies</option>
+                                    <option value="episode">TV shows</option>
+                                    <option value="video">Video</option>
+                                </select>
+                            </label>
+                            <label class="worklist-control">Sort
+                                <select id="worklist-sort" data-action="worklist-filter-change">
+                                    <option value="title">Title</option>
+                                    <option value="next_eligible">Next eligible</option>
+                                    <option value="last_attempt">Last attempt</option>
+                                </select>
+                            </label>
+                            <label class="worklist-control">Page size
+                                <select id="worklist-page-size" data-action="worklist-page-size">
+                                    <option value="25">25</option>
+                                    <option value="50" selected>50</option>
+                                    <option value="100">100</option>
+                                    <option value="200">200</option>
+                                </select>
+                            </label>
+                            <button class="btn btn-secondary worklist-refresh-button" data-action="refresh-worklist">Refresh</button>
+                        </div>
+                        <div class="worklist-compact-row">
+                            <div id="worklist-facets" class="worklist-facets" aria-label="Worklist facets"></div>
+                            <div class="worklist-action-bar">
+                                <span id="worklist-selection-summary" class="worklist-selection-summary text-secondary small" aria-live="polite">0 selected; 0 eligible</span>
+                                <button id="worklist-download-selected" class="btn btn-primary" data-action="worklist-download-selected" disabled>Download selected eligible</button>
+                                <button id="worklist-reset-selected" class="btn btn-secondary" data-action="worklist-reset-selected" disabled>Reset selected retry</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="worklist-status-message" class="worklist-status-message text-secondary" role="status" aria-live="polite">Expand to load the current worklist.</div>
+                    <div class="worklist-table-wrap">
+                        <table class="worklist-table">
+                            <thead>
+                                <tr>
+                                    <th class="worklist-select-column"><input id="worklist-select-all" type="checkbox" data-action="worklist-select-all" aria-label="Select all visible worklist targets"></th>
+                                    <th>Media</th>
+                                    <th>Language / kind</th>
+                                    <th>Reason / status</th>
+                                    <th>Attempt / next eligible</th>
+                                    <th>Current subtitle</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="worklist-tbody">
+                                <tr><td colspan="7" class="text-secondary">Expand to load the current worklist.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="worklist-pagination">
+                        <span id="worklist-page-info" class="text-secondary small">Showing 0-0 of 0</span>
+                        <div class="worklist-pagination-controls">
+                            <button id="worklist-prev" class="btn btn-secondary btn-sm" data-action="worklist-page" data-direction="-1" disabled>Prev</button>
+                            <button id="worklist-next" class="btn btn-secondary btn-sm" data-action="worklist-page" data-direction="1" disabled>Next</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-lg collapsible-section" id="downloaded-inventory-section">
+                <div class="flex align-center gap-sm">
+                    <svg id="downloaded-inventory-chevron" class="chevron-icon cursor-pointer" width="16" height="16" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" data-action="toggle-downloaded-inventory" title="Collapse/Expand Downloaded Subtitles Inventory">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                    <h3>Downloaded Subtitles Inventory</h3>
+                </div>
+                <div id="downloaded-inventory-content" class="collapsible-content">
+                    <div class="filter-bar mt-md">
+                        <div class="filter-group">
+                            <label for="downloaded-inventory-filter-type" class="small text-secondary">Type:</label>
+                            <select id="downloaded-inventory-filter-type" class="form-select form-select-sm" data-action="downloaded-inventory-filters-change">
+                                <option value="all" data-base-label="All">All</option>
+                                <option value="movie" data-base-label="Movies">Movies</option>
+                                <option value="episode" data-base-label="TV Shows">TV Shows</option>
+                                <option value="video" data-base-label="Unrecognized">Unrecognized</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="downloaded-inventory-filter-status" class="small text-secondary">Status:</label>
+                            <select id="downloaded-inventory-filter-status" class="form-select form-select-sm" data-action="downloaded-inventory-filters-change">
+                                <option value="all" data-base-label="All">All</option>
+                                <option value="available" data-base-label="Available">Available</option>
+                                <option value="missing" data-base-label="Missing">Missing</option>
+                                <option value="source_unavailable" data-base-label="Source unavailable">Source unavailable</option>
+                                <option value="needs_review" data-base-label="Needs review">Needs review</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <details id="downloaded-inventory-language-details" class="log-domain-details downloaded-inventory-language-details">
+                                <summary id="downloaded-inventory-language-summary" class="btn btn-secondary btn-sm" title="Downloaded subtitle languages">Lang: All</summary>
+                                <div class="log-domain-menu downloaded-inventory-language-menu">
+                                    <label class="log-domain-option">
+                                    <input type="checkbox" id="downloaded-inventory-language-all" data-action="toggle-all-downloaded-inventory-languages">
+                                        <span>All</span>
+                                    </label>
+                                    <div class="log-domain-separator"></div>
+                                    <div id="downloaded-inventory-language-options" class="downloaded-inventory-language-options"></div>
+                                </div>
+                            </details>
+                        </div>
+                        <div class="filter-group">
+                            <label for="downloaded-inventory-filter-age" class="small text-secondary">Age:</label>
+                            <select id="downloaded-inventory-filter-age" class="form-select form-select-sm" data-action="downloaded-inventory-filters-change">
+                                <option value="all">Any Time</option>
+                                <option value="today">Today</option>
+                                <option value="week">Last 7 Days</option>
+                                <option value="month">Last 30 Days</option>
+                                <option value="custom">Custom</option>
+                            </select>
+                        </div>
+                        <div id="downloaded-inventory-filter-age-custom-wrap" class="filter-group hidden">
+                            <label for="downloaded-inventory-filter-age-custom-input" class="small text-secondary" title="Allowed: N or N[d|w|m|y]. Examples: 7, 14d, 2w, 6m, 1y">Custom:</label>
+                            <input id="downloaded-inventory-filter-age-custom-input" type="text" value="6m" class="form-select form-select-sm filter-age-custom-single"
+                                placeholder="e.g. 6m" data-action="downloaded-inventory-filters-input">
+                        </div>
+                        <div class="filter-group filter-query-group">
+                            <input
+                                id="downloaded-inventory-filter-query"
+                                type="text"
+                                class="log-query-input"
+                                placeholder="Search subs.."
+                                data-action="downloaded-inventory-query-input"
+                                data-keydown-action="handle-downloaded-inventory-query-keydown">
+                            <button id="btn-downloaded-inventory-query-clear" class="btn btn-secondary btn-sm" data-action="clear-downloaded-inventory-query" disabled>Clear</button>
+                        </div>
+                        <div class="spacer"></div>
+                        <button id="btn-downloaded-inventory-repair" class="btn btn-secondary btn-sm" data-action="downloaded-inventory-repair">Repair missing links</button>
+                        <div class="filter-group">
+                            <label for="downloaded-inventory-sort" class="small text-secondary">Sort:</label>
+                        <select id="downloaded-inventory-sort" class="form-select form-select-sm" data-action="downloaded-inventory-filters-change">
+                                <option value="downloaded_new">Downloaded (Newest)</option>
+                                <option value="downloaded_old">Downloaded (Oldest)</option>
+                                <option value="score_desc">Score (High to Low)</option>
+                                <option value="score_asc">Score (Low to High)</option>
+                                <option value="media_name_asc">Media Name (A-Z)</option>
+                                <option value="media_name_desc">Media Name (Z-A)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="downloaded-inventory-table-wrap">
+                        <table class="downloaded-inventory-table">
+                            <thead>
+                                <tr>
+                                    <th>Downloaded</th>
+                                    <th>Score</th>
+                                    <th>Lang</th>
+                                    <th>Media</th>
+                                    <th>Status</th>
+                                    <th>Subtitle Path</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="downloaded-inventory-tbody">
+                                <tr>
+                                    <td colspan="7" class="text-secondary">Loading downloaded subtitle inventory...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="downloaded-inventory-pagination mt-md">
+                        <p id="downloaded-inventory-page-info" class="text-secondary small mb-0">Showing 0-0 of 0</p>
+                        <div class="downloaded-inventory-pagination-controls">
+                            <label for="downloaded-inventory-page-size" class="small text-secondary">Page:</label>
+                        <select id="downloaded-inventory-page-size" class="form-select form-select-sm" data-action="downloaded-inventory-page-size">
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                                <option value="200">200</option>
+                            </select>
+                        <button id="btn-downloaded-inventory-prev" class="btn btn-secondary btn-sm" data-action="downloaded-inventory-page" data-direction="-1" disabled>Prev</button>
+                        <button id="btn-downloaded-inventory-next" class="btn btn-secondary btn-sm" data-action="downloaded-inventory-page" data-direction="1" disabled>Next</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="ignore-viewer-panel" class="card mt-lg hidden">
+                <div class="flex align-center justify-between">
+                    <h3>Ignore Viewer</h3>
+                    <button class="btn btn-secondary btn-sm" data-action="close-ignore-viewer">Close</button>
+                </div>
+                <p class="text-secondary mb-md">One path per line. This view is plain text and editable.</p>
+                <div class="input-group">
+                    <textarea id="ignore-viewer-text" class="ignore-viewer-textarea" spellcheck="false" data-action="render-ignore-viewer-items"></textarea>
+                </div>
+                <div class="flex gap-sm mb-md">
+                    <button class="btn btn-primary btn-sm" data-action="save-ignore-viewer">Save</button>
+                    <button class="btn btn-secondary btn-sm" data-action="reload-ignore-viewer">Reload</button>
+                </div>
+                <h3>Items</h3>
+                <div id="ignore-viewer-items" class="ignored-list mt-md"></div>
+            </div>
+        </div>
+
+        <!-- Settings Tab -->
+        <div id="settings-tab" class="tab-content hidden">
+            <div class="settings-page">
+            <div class="settings-subtabs" role="tablist" aria-label="Settings sections"></div>
+            <div class="settings-grid settings-layout-grid">
+                <div class="settings-column settings-column-left">
+                <div class="card settings-section settings-section-paths">
+                    <div class="settings-section-header">
+                        <div>
+                            <h3>Paths & Languages</h3>
+                            <p class="text-secondary">Media roots, exclusions, language defaults, and copy translations</p>
+                        </div>
+                    </div>
+                    <div class="settings-section-body">
+                    <p id="path-mode-help" class="text-tertiary small mb-sm"></p>
+                    <div id="path-warning-banner" class="path-warning-banner hidden"></div>
+                    <div class="settings-paths-reference-grid">
+                        <div class="settings-paths-block settings-library-paths-block" id="settings-folders">
+                            <div id="folder-editor">
+                            <label for="new-path" class="settings-subsection-title">Media folders</label>
+                            <div id="path-list" class="mb-md">
+                                <!-- Paths will be populated here -->
+                            </div>
+                            <div class="settings-path-add-row">
+                                <input type="text" id="new-path" placeholder="C:\Media\Movies">
+                                <button id="btn-browse-scan-path" class="btn btn-secondary" data-action="open-path-browser" data-target="scan">Browse...</button>
+                                <button class="btn btn-secondary" data-action="add-path">Add</button>
+                            </div>
+                            <p id="folder-overlap" class="text-secondary small" role="status"></p>
+                            <div id="scan-source-health" class="text-secondary small mt-sm" aria-live="polite"></div>
+                            </div>
+                        </div>
+                        <div class="settings-paths-block settings-excluded-paths-block">
+                            <p class="settings-subsection-title">Excluded Folders</p>
+                            <div id="excluded-path-list" class="mb-md">
+                                <!-- Excluded paths will be populated here -->
+                            </div>
+                            <div class="settings-path-add-row">
+                                <input type="text" id="new-excluded-path" placeholder="Add excluded folder...">
+                                <button id="btn-browse-excluded-path" class="btn btn-secondary" data-action="open-path-browser" data-target="excluded">Browse...</button>
+                                <button class="btn btn-secondary" data-action="add-excluded-path">Add</button>
+                            </div>
+                        </div>
+                        <div class="settings-paths-block settings-copy-mappings-block">
+                            <p class="settings-subsection-title">Copy Path Mappings (Source Prefix -> Target Prefix)</p>
+                            <div id="copy-path-mapping-list" class="mb-md">
+                                <!-- Copy path mappings will be populated here -->
+                            </div>
+                            <div class="copy-mapping-add-row">
+                                <input type="text" id="new-copy-source-prefix" placeholder="Source Prefix (e.g. /media/movies)">
+                                <input type="text" id="new-copy-target-prefix" placeholder="Target Prefix (e.g. \\server\share\movies)">
+                                <button class="btn btn-secondary" data-action="add-copy-path-mapping">Add</button>
+                            </div>
+                        </div>
+                        <div class="settings-paths-block settings-languages-block">
+                            <div class="card-grid settings-two-col automation-grid">
+                            <div id="settings-languages">
+                            <div class="input-group" id="language-editor">
+                                <label for="languages">Preferred languages <span class="text-secondary small">(e.g. en,sl)</span></label>
+                                <input type="text" id="languages" placeholder="en,sl" title="Comma-separated language codes, for example: en,sl">
+                            </div>
+                            </div>
+                            <div class="input-group">
+                                <label for="encoding">File Encoding</label>
+                                <select id="encoding">
+                                    <option value="utf-8">UTF-8 (Standard)</option>
+                                    <option value="utf-8-sig" selected>UTF-8 with BOM (Best for Windows)</option>
+                                    <option value="latin-1">Latin-1 (Legacy)</option>
+                                </select>
+                            </div>
+                            </div>
+                        </div>
+                    </div>
+                    </div>
+                </div>
+
+                <div class="card settings-section settings-section-providers">
+                    <div class="settings-section-header">
+                        <div>
+                            <h3>Providers</h3>
+                            <p class="text-secondary">Addic7ed searches episodes only. OpenSubtitles uses the legacy .org API.
+                                For movies or episodes in Slovenian, Croatian or English, try Slo-Podnapisi without an account.
+                                Save credentials before testing.</p>
+                        </div>
+                    </div>
+                    <div class="settings-section-body">
+                        <details id="provider-statistics">
+                            <summary class="settings-subsection-title">Statistics</summary>
+                            <div class="settings-toggle-grid mt-sm">
+                                <label class="settings-toggle-row"><input type="checkbox" id="provider-statistics-enabled" checked><span>Keep daily provider statistics for 90 days</span></label>
+                                <label class="settings-toggle-row"><input type="checkbox" id="provider-statistics-alerts" checked><span>Warn about repeated errors and falling match rates</span></label>
+                            </div>
+                            <div class="statistics-filters">
+                                <label>Period <select id="statistics-period">
+                                    <option value="1">Today</option><option value="7">Last 7 days</option>
+                                    <option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option>
+                                </select></label>
+                                <label>Language <select id="statistics-language"><option value="*">All languages</option></select></label>
+                                <label>Media <select id="statistics-media">
+                                    <option value="all">All media</option><option value="movie">Movies</option>
+                                    <option value="episode">TV shows</option><option value="video">Other</option>
+                                </select></label>
+                                <button class="btn btn-secondary btn-sm" type="button" id="statistics-refresh">Refresh</button>
+                            </div>
+                            <div class="statistics-scroll" role="region" aria-label="Provider statistics" tabindex="0">
+                                <table><thead><tr><th>Provider</th><th>Searches</th><th>Empty</th><th>With matches</th>
+                                    <th>Eligible</th><th>Rejected</th><th>Fetches</th><th>Saved</th><th>Bad Sync</th>
+                                    <th>Mean search</th><th>Failures</th><th>Breakdown</th>
+                                </tr></thead><tbody id="statistics-results"></tbody></table>
+                            </div>
+                            <p id="statistics-status" role="status" class="text-secondary small mt-sm"></p>
+                        </details>
+                        <div class="provider-catalog-header">
+                            <span>Provider</span>
+                            <span>Support</span>
+                            <span>Status</span>
+                            <span>Runtime</span>
+                            <span>Credentials</span>
+                        </div>
+                        <div id="provider-catalog-list" class="provider-catalog-list">
+                            <p class="text-tertiary small">Loading providers...</p>
+                        </div>
+                        <p id="provider-catalog-note" class="text-tertiary small mt-sm"></p>
+                    </div>
+                </div>
+                </div>
+
+                <div class="settings-column settings-column-right">
+                <div class="card settings-section settings-section-automation">
+                    <div class="settings-section-header">
+                        <div>
+                            <h3>Automation</h3>
+                            <p class="text-secondary">Schedules, retry lifecycle, and download quality thresholds</p>
+                        </div>
+                    </div>
+                    <div class="settings-section-body automation-section-body">
+                        <div class="automation-workflows">
+                            <div class="automation-workflow">
+                                <label class="settings-toggle-row">
+                                    <input type="checkbox" id="automation-scan-enabled">
+                                    <span>Media Scan</span>
+                                </label>
+                                <div class="input-group automation-schedule-group">
+                                    <label for="automation-scan-schedule">Run Schedule</label>
+                                    <textarea id="automation-scan-schedule" rows="2" placeholder="every:6h or 17:00 or cron:0 3 * * *">every:6h</textarea>
+                                    <p class="text-tertiary small mt-sm">Tokens: <code>HH:MM</code>, <code>cron:...</code>, <code>every:30m|6h|1d</code>. Hover to preview saved schedules.</p>
+                                </div>
+                            </div>
+                            <div class="automation-workflow">
+                                <label class="settings-toggle-row">
+                                    <input type="checkbox" id="automation-download-enabled">
+                                    <span>Subtitle Download</span>
+                                </label>
+                                <div class="input-group automation-schedule-group">
+                                    <label for="automation-download-schedule">Run Schedule</label>
+                                    <textarea id="automation-download-schedule" rows="2" placeholder="every:6h or 17:00 or cron:0 3 * * *">every:6h</textarea>
+                                    <p class="text-tertiary small mt-sm">Hover to preview saved schedules.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <button type="button" class="btn btn-secondary" id="preview-next-run" data-action="preview-next-run">Preview next run</button>
+                            <p class="small text-secondary mt-sm">Estimate the next subtitle download using saved settings. This does not start a search.</p>
+                            <div id="download-preview" aria-live="polite" role="region" aria-label="Next run estimate" tabindex="0"></div>
+                        </div>
+
+                        <div class="automation-workflow">
+                            <label class="settings-toggle-row"><input type="checkbox" id="automation-health-enabled">Deep Health Check</label>
+                            <div class="automation-metric-grid">
+                                <div class="input-group">
+                                    <label for="automation-health-schedule">Run Schedule</label>
+                                    <input type="text" id="automation-health-schedule" value="cron:0 3 * * 0">
+                                </div>
+                                <div class="input-group">
+                                    <label for="automation-health-max-items">Subtitles per check</label>
+                                    <input type="number" id="automation-health-max-items" min="1" max="1000" value="100" required>
+                                </div>
+                            </div>
+                            <p class="text-secondary small">Oldest checks first. The default runs Mondays at 03:00. Run now uses saved settings.</p>
+                        </div>
+
+                        <div class="automation-workflow">
+                            <label class="settings-toggle-row"><input type="checkbox" id="automation-sync-enabled">Scheduled Sync Analysis</label>
+                            <div class="automation-metric-grid">
+                                <div class="input-group">
+                                    <label for="automation-sync-schedule">Run Schedule</label>
+                                    <input type="text" id="automation-sync-schedule" value="04:00">
+                                </div>
+                                <div class="input-group">
+                                    <label for="automation-sync-max-items">Subtitles per run</label>
+                                    <input type="number" id="automation-sync-max-items" min="1" max="100" value="10" required>
+                                </div>
+                            </div>
+                            <p class="text-secondary small">Runs one analysis at a time. Enabling corrections limits each run to ten files.</p>
+                            <details>
+                                <summary>Analysis timeout</summary>
+                                <div class="input-group">
+                                    <label for="sync-timeout-seconds">Timeout for scheduled analysis and the player (seconds)</label>
+                                    <input type="number" id="sync-timeout-seconds" min="1" max="1800" value="300" required>
+                                </div>
+                            </details>
+                        </div>
+
+                        <div class="automation-metric-grid">
+                        <div class="input-group">
+                            <label for="automation-download-max-items">Max Items per Run</label>
+                            <input type="number" id="automation-download-max-items" min="1" max="100" value="10" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="automation-download-release-max-age-years">Max Release Age (Years)</label>
+                            <input type="number" id="automation-download-release-max-age-years" min="0" max="200" value="0" required>
+                            <p class="text-tertiary small mt-sm">0 = unlimited.</p>
+                        </div>
+                        <div class="input-group">
+                            <label for="provider-strategy">Provider Strategy</label>
+                            <select id="provider-strategy">
+                                <option value="balanced">Balanced</option>
+                                <option value="fast_first">Fast first</option>
+                            </select>
+                            <p class="text-tertiary small mt-sm">Balanced compares all providers. Fast first stops at the first acceptable match per language in provider order.</p>
+                        </div>
+                        <div class="input-group">
+                            <label for="download-min-score-percent">Download Min Score (%)</label>
+                            <input type="number" id="download-min-score-percent" min="0" max="100" value="60" required>
+                            <p class="text-tertiary small mt-sm">Do not download weaker candidates.</p>
+                        </div>
+                        <div class="input-group">
+                            <label for="automation-upgrade-until-score-percent">Upgrade Until Score (%)</label>
+                            <input type="number" id="automation-upgrade-until-score-percent" min="0" max="100" value="80" required>
+                            <p class="text-tertiary small mt-sm">Stop periodic automation checks once an existing subtitle reaches this score. Manual downloads can still check for better subtitles.</p>
+                        </div>
+                        </div>
+
+                        <div class="automation-retirement-layout">
+                            <details class="automation-rule-panel">
+                                <summary>Slovenian subtitle preferences</summary>
+                                <p class="text-tertiary small mt-sm">Leave scores blank to use global settings. Priority applies only to <a class="btn-link" href="#settings-panel-providers">enabled providers</a>.</p>
+                                <div class="automation-metric-grid">
+                                    <div class="input-group">
+                                        <label for="sl-min">Minimum score (%)</label>
+                                        <input id="sl-min" type="number" min="0" max="100" placeholder="Use global">
+                                    </div>
+                                    <div class="input-group">
+                                        <label for="sl-upgrade">Upgrade until (%)</label>
+                                        <input id="sl-upgrade" type="number" min="0" max="100" placeholder="Use global">
+                                    </div>
+                                    <div class="input-group">
+                                        <label for="sl-strategy">Strategy</label>
+                                        <select id="sl-strategy"><option value="">Use global</option><option value="balanced">Balanced</option><option value="fast_first">Fast first</option></select>
+                                    </div>
+                                    <div class="input-group">
+                                        <label for="sl-priority">Provider priority</label>
+                                        <input id="sl-priority" type="text" placeholder="slopodnapisi, titlovi">
+                                    </div>
+                                    <div class="input-group">
+                                        <label for="sl-hi">Hearing impaired (equal scores)</label>
+                                        <select id="sl-hi"><option value="any">No preference</option><option value="prefer">Prefer</option><option value="avoid">Avoid</option></select>
+                                    </div>
+                                    <label><input id="sl-machine" type="checkbox" checked> Allow known machine translations</label>
+                                </div>
+                            </details>
+                            <details class="automation-rule-panel">
+                                <summary>English subtitle preferences</summary>
+                                <p class="text-tertiary small mt-sm">Leave scores blank to use global settings. Priority applies only to <a class="btn-link" href="#settings-panel-providers">enabled providers</a>.</p>
+                                <div class="automation-metric-grid">
+                                    <div class="input-group">
+                                        <label for="en-min">Minimum score (%)</label>
+                                        <input id="en-min" type="number" min="0" max="100" placeholder="Use global">
+                                    </div>
+                                    <div class="input-group">
+                                        <label for="en-upgrade">Upgrade until (%)</label>
+                                        <input id="en-upgrade" type="number" min="0" max="100" placeholder="Use global">
+                                    </div>
+                                    <div class="input-group">
+                                        <label for="en-strategy">Strategy</label>
+                                        <select id="en-strategy"><option value="">Use global</option><option value="balanced">Balanced</option><option value="fast_first">Fast first</option></select>
+                                    </div>
+                                    <div class="input-group">
+                                        <label for="en-priority">Provider priority</label>
+                                        <input id="en-priority" type="text" placeholder="opensubtitlescom, subdl">
+                                    </div>
+                                    <div class="input-group">
+                                        <label for="en-hi">Hearing impaired (equal scores)</label>
+                                        <select id="en-hi"><option value="any">No preference</option><option value="prefer">Prefer</option><option value="avoid">Avoid</option></select>
+                                    </div>
+                                    <label><input id="en-machine" type="checkbox" checked> Allow known machine translations</label>
+                                </div>
+                            </details>
+                        </div>
+                        <details>
+                            <summary>Download timing and retries</summary>
+                            <div class="card-grid settings-two-col">
+                                <div class="input-group">
+                                    <label for="download-item-timeout">Timeout per Media Item (Seconds)</label>
+                                    <input type="number" id="download-item-timeout" min="0" max="1800" value="120" required>
+                                    <p class="text-tertiary small mt-sm">0 disables the item timer. The worker still has a safety limit.</p>
+                                </div>
+                                <div class="input-group">
+                                    <label for="automation-download-delay">Download Delay (Seconds)</label>
+                                    <input type="number" id="automation-download-delay" min="0" max="60" step="any" value="1.0" required>
+                                </div>
+                            </div>
+                            <label class="settings-toggle-row settings-switch-row">
+                                <input type="checkbox" id="automation-download-backoff-enabled" checked>
+                                <span>Retry Backoff</span>
+                            </label>
+                            <div class="automation-rule-panel">
+                                <div class="automation-rule-title">
+                                    <span>When to stop retrying</span>
+                                    <span class="automation-rule-badge">Both required</span>
+                                </div>
+                                <div class="automation-rule-grid">
+                                    <div class="automation-rule-requirement">
+                                        <label for="automation-retire-min-age-days">Minimum Item Age</label>
+                                        <div class="automation-rule-value-row">
+                                            <input type="number" id="automation-retire-min-age-days" min="0" max="3650" value="30" required>
+                                            <span class="automation-rule-unit">days</span>
+                                        </div>
+                                    </div>
+                                    <div class="automation-rule-and" aria-hidden="true">+</div>
+                                    <div class="automation-rule-requirement">
+                                        <label for="automation-retire-min-attempts">Minimum Attempts</label>
+                                        <div class="automation-rule-value-row">
+                                            <input type="number" id="automation-retire-min-attempts" min="1" max="100" value="8" required>
+                                            <span class="automation-rule-unit">attempts</span>
+                                        </div>
+                                    </div>
+                                    <div class="automation-rule-connector" aria-hidden="true"></div>
+                                    <div class="automation-rule-output">
+                                        <span class="automation-rule-output-label">Retire from automation</span>
+                                        <span id="automation-rule-preview" class="automation-rule-output-value">after 30 days + 8 attempts</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+                        <div class="automation-toggle-list">
+                            <label class="settings-toggle-row settings-switch-row">
+                                <input type="checkbox" id="automation-download-dry-run">
+                                <span>Auto-Download Dry-Run</span>
+                            </label>
+                            <label class="settings-toggle-row settings-switch-row">
+                                <input type="checkbox" id="download-skip-wrong-fps" checked>
+                                <span>Skip Wrong FPS subtitles</span>
+                            </label>
+                            <label class="settings-toggle-row settings-switch-row">
+                                <input type="checkbox" id="automation-replace-if-better-score" checked>
+                                <span>Replace If Better</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card settings-section settings-section-handling">
+                    <div class="settings-section-header">
+                        <div>
+                            <h3>Subtitle Handling</h3>
+                            <p class="text-secondary">Local subtitle actions and detection behavior</p>
+                        </div>
+                    </div>
+                    <div class="settings-section-body">
+                        <div class="settings-toggle-grid">
+                            <label class="settings-toggle-row">
+                                <input type="checkbox" id="enable-delete">
+                                <span>Enable Delete Subtitles Feature</span>
+                            </label>
+                            <label class="settings-toggle-row">
+                                <input type="checkbox" id="show-subtitle-rename-button">
+                                <span>Show subtitle rename action for normalized languages</span>
+                            </label>
+                            <label class="settings-toggle-row">
+                                <input type="checkbox" id="detect-subdir-external-subtitles">
+                                <span>Detect external subtitles in subdirectory</span>
+                            </label>
+                            <label class="settings-toggle-row" id="copy-subdir-subtitles-wrap">
+                                <input type="checkbox" id="copy-subdir-subtitles-next-to-media">
+                                <span>Copy subtitle next to media item</span>
+                            </label>
+                        </div>
+                        <fieldset class="mt-md" id="coverage-options">
+                            <legend class="settings-subsection-title">Subtitle coverage</legend>
+                            <p class="text-secondary mb-sm">Choose which tracks satisfy a language. Excluded tracks stay visible in Media Details.</p>
+                            <div class="settings-toggle-grid">
+                                <label class="settings-toggle-row"><input type="checkbox" id="coverage-external_text" data-coverage="external_text" checked><span>External text subtitles</span></label>
+                                <label class="settings-toggle-row"><input type="checkbox" id="coverage-embedded_text" data-coverage="embedded_text" checked><span>Embedded text subtitles</span></label>
+                                <label class="settings-toggle-row"><input type="checkbox" id="coverage-pgs" data-coverage="pgs"><span>Embedded PGS (Blu-ray)</span></label>
+                                <label class="settings-toggle-row"><input type="checkbox" id="coverage-vobsub" data-coverage="vobsub"><span>Embedded VobSub (DVD)</span></label>
+                                <label class="settings-toggle-row"><input type="checkbox" id="coverage-hearing_impaired" data-coverage="hearing_impaired" checked><span>Hearing-impaired tracks</span></label>
+                                <label class="settings-toggle-row"><input type="checkbox" id="coverage-forced" data-coverage="forced"><span>Forced-only tracks</span></label>
+                            </div>
+                            <p id="coverage-preview" aria-live="polite" class="text-secondary mt-sm"></p>
+                            <p class="text-secondary small mt-sm">Excluded tracks can make more items eligible for scheduled downloads. Saving these rules leaves files unchanged.</p>
+                        </fieldset>
+                        <fieldset id="subtitle-backups" class="mt-md">
+                            <legend class="settings-subsection-title">Subtitle backups</legend>
+                            <button id="load-subtitle-backups" class="btn btn-secondary btn-sm" data-action="load-subtitle-backups">Browse backups</button>
+                            <p id="subtitle-backups-status" class="text-secondary small mt-sm" aria-live="polite"></p>
+                            <div id="subtitle-backups-list"></div>
+                        </fieldset>
+                    </div>
+                </div>
+                </div>
+
+                <div class="card settings-section settings-section-health">
+                    <div class="settings-section-header">
+                        <div>
+                            <h3>Health &amp; Sync</h3>
+                            <p class="text-secondary">Check timing and recover earlier subtitles</p>
+                        </div>
+                    </div>
+                    <div class="settings-section-body">
+                        <h4>Subtitle health</h4>
+                        <label class="settings-toggle-row"><input type="checkbox" id="health-incremental" checked>Check new and changed subtitles during scans</label>
+                        <p class="text-secondary small">Checks SRT, ASS and SSA files. Deep checks also compare episodes and check timing against video length when available.</p>
+                        <div class="flex gap-sm flex-wrap">
+                            <button type="button" class="btn btn-primary" id="health-run">Run deep check now</button>
+                            <button type="button" class="btn btn-secondary" id="health-stop" disabled>Stop</button>
+                            <button type="button" class="btn btn-secondary" id="health-schedule">Edit schedule</button>
+                        </div>
+                        <p class="text-secondary small" id="health-progress" role="status"></p>
+                        <label class="settings-toggle-row"><input type="checkbox" id="health-repair-enabled">Repair confirmed problems automatically</label>
+                        <p class="text-secondary small">Back up each original. Only unchanged downloads with verified origin qualify. Up to 10 per run. Provider replacements also require automatic downloads. Dry run and disabled overwrites prevent changes.</p>
+                        <h4>Synchronization</h4>
+                        <label class="settings-toggle-row"><input type="checkbox" id="sync-apply-enabled">Apply high-confidence timing corrections</label>
+                        <p class="text-secondary small">Only verified downloads marked Bad Sync qualify after a completed search finds no replacement. Provider errors wait for retry. Scheduled deep checks can also queue unmarked tracks for preview only.</p>
+                        <div class="flex gap-sm flex-wrap">
+                            <button type="button" class="btn btn-primary" id="sync-run">Run sync queue now</button>
+                            <button type="button" class="btn btn-secondary" id="sync-stop" disabled>Stop sync</button>
+                            <button type="button" class="btn btn-secondary" id="sync-schedule">Edit schedule</button>
+                        </div>
+                        <p class="text-secondary small" id="sync-progress" role="status"></p>
+                        <details><summary class="cursor-pointer">Recent sync results</summary><div id="sync-history" class="small"></div></details>
+                        <h4>Check a subtitle</h4>
+                        <p class="text-secondary">Open Media Details in <a class="btn-link" data-action="review-media" href="#media-section">Media Files</a> and use the player to check dialogue. Mark a mistimed file Bad Sync to identify it for replacement. The original stays in place until a replacement is saved.</p>
+                        <h4>Recover a previous version</h4>
+                        <p class="text-secondary">Browse <a class="btn-link" id="settings-go-backups" href="#subtitle-backups">subtitle backups</a> to restore a saved original.</p>
+                    </div>
+                </div>
+
+                <div class="card settings-section settings-section-advanced">
+                    <div class="settings-section-header">
+                        <div>
+                            <h3>Scan & Performance</h3>
+                            <p class="text-secondary">Batching, parser, cache, and timeout controls</p>
+                        </div>
+                    </div>
+                    <div class="settings-section-body">
+                    <div class="card-grid settings-two-col">
+                        <div class="input-group">
+                            <label for="scan-batch-size">Scan Batch Size (0 = per Scan Path)</label>
+                            <input type="number" id="scan-batch-size" min="0" max="100" value="10" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="min-video-size">Minimum Video Size (MB, 0 = disabled)</label>
+                            <input type="number" id="min-video-size" min="0" value="100" required>
+                        </div>
+                    </div>
+                    <details>
+                        <summary>Scan timeouts, cache and embedded subtitle parser</summary>
+                        <div class="card-grid settings-two-col">
+                            <div class="input-group">
+                                <label for="scan-timeout-normal-seconds">Normal Scan Timeout (sec)</label>
+                                <input type="number" id="scan-timeout-normal-seconds" min="60" max="21600" step="1" value="1200" required>
+                            </div>
+                            <div class="input-group">
+                                <label for="scan-timeout-deep-seconds">Deep Scan Timeout (sec)</label>
+                                <input type="number" id="scan-timeout-deep-seconds" min="60" max="21600" step="1" value="7200" required>
+                            </div>
+                            <div class="input-group">
+                                <label for="scan-stall-timeout-seconds">Scan Stall Timeout (sec)</label>
+                                <input type="number" id="scan-stall-timeout-seconds" min="30" max="3600" step="1" value="480" required>
+                            </div>
+                            <div class="input-group">
+                                <label for="scan-cache-ttl-days">Scan Cache TTL (days, 0 = disabled)</label>
+                                <input type="number" id="scan-cache-ttl-days" min="0" max="3650" step="1" value="180" required>
+                            </div>
+                            <div class="input-group">
+                                <label for="embedded-subtitle-parser-mode">Embedded Subtitle Parser</label>
+                                <select id="embedded-subtitle-parser-mode">
+                                    <option value="AUTO">AUTO</option>
+                                    <option value="ENZYME">ENZYME</option>
+                                    <option value="FFPROBE">FFPROBE</option>
+                                    <option value="SUBLIMINAL">SUBLIMINAL</option>
+                                </select>
+                                <p id="ffprobe-status" class="text-tertiary small mt-sm">ffprobe: checking...</p>
+                            </div>
+                        </div>
+                        <div class="flex gap-md mt-sm">
+                            <div class="input-group flex-1">
+                                <label class="checkbox-container">
+                                    <input type="checkbox" id="embedded-subtitle-detection-enabled" checked>
+                                    <span>Detect embedded subtitle tracks during scan</span>
+                                </label>
+                            </div>
+                            <div class="input-group flex-1">
+                                <label class="checkbox-container">
+                                    <input type="checkbox" id="scan-metadata-cache-enabled" checked>
+                                    <span>Reuse unchanged scan metadata (fast scan mode)</span>
+                                </label>
+                            </div>
+                        </div>
+                    </details>
+                    </div>
+                </div>
+
+                <div class="card settings-section settings-section-interface">
+                    <div class="settings-section-header">
+                        <div>
+                            <h3>Interface</h3>
+                            <p class="text-secondary">Display density, theme, timestamps, and sorting</p>
+                        </div>
+                    </div>
+                    <div class="settings-section-body">
+                    <div class="card-grid settings-two-col">
+                        <div class="input-group">
+                            <label for="max-path-display">Max Path Display Chars</label>
+                            <input type="number" id="max-path-display" min="50" max="500" step="1" value="150" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="time-display-format">Timestamp Display Format</label>
+                            <select id="time-display-format">
+                                <option value="locale">System (Locale)</option>
+                                <option value="24h">24-hour</option>
+                                <option value="12h">12-hour</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label for="theme-select">Theme</label>
+                            <select id="theme-select" class="theme-select" data-action="set-theme" title="Select theme">
+                                <option value="studio-dark">Studio Dark</option>
+                                <option value="studio-light">Studio Light</option>
+                            </select>
+                        </div>
+                        <div class="input-group flex align-center mt-lg">
+                            <label class="checkbox-container">
+                                <input type="checkbox" id="ignore-leading-the">
+                                <span>Ignore leading 'The' in alphabetical sort</span>
+                            </label>
+                        </div>
+                    </div>
+                    </div>
+                </div>
+
+                <div class="card settings-section settings-section-logging">
+                    <div class="settings-section-header">
+                        <div>
+                            <h3>Logging</h3>
+                            <p class="text-secondary">Refresh cadence, severity, and retained log files</p>
+                        </div>
+                    </div>
+                    <div class="settings-section-body">
+                    <div class="card-grid settings-two-col">
+                        <div class="input-group">
+                            <label for="log-refresh">Log Refresh Interval (Seconds)</label>
+                            <input type="number" id="log-refresh" min="1" max="10" step="1" value="3" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="log-level">Log Level</label>
+                            <select id="log-level">
+                                <option value="DEBUG">DEBUG</option>
+                                <option value="INFO" selected>INFO</option>
+                                <option value="WARNING">WARNING</option>
+                                <option value="ERROR">ERROR</option>
+                            </select>
+                        </div>
+                    </div>
+                    <details>
+                        <summary>Log rotation and flushing</summary>
+                        <div class="card-grid settings-two-col">
+                            <div class="input-group">
+                                <label for="log-max-file-mb">Log File Size (MB)</label>
+                                <input type="number" id="log-max-file-mb" min="1" max="100" step="1" value="5" required>
+                            </div>
+                            <div class="input-group">
+                                <label for="log-backup-count">Log File Count</label>
+                                <input type="number" id="log-backup-count" min="1" max="10" step="1" value="5" required>
+                            </div>
+                            <div class="input-group">
+                                <label for="log-flush-interval">Log Flush Interval (0-60, 0 = auto)</label>
+                                <input type="number" id="log-flush-interval" min="0" max="60" step="1" value="0" required>
+                            </div>
+                        </div>
+                    </details>
+                    </div>
+                </div>
+            </div>
+            </div>
+
+        </div>
+
+        <!-- Help Tab -->
+        <div id="help-tab" class="tab-content hidden">
+            <div class="studio-layout">
+                <div class="studio-column">
+                    <section class="studio-box card">
+                        <h3 data-icon="cc">Subtitle coverage
+                            <button class="studio-link" data-action="scan-settings" data-section="handling" data-control="coverage-external_text">Coverage settings →</button>
+                        </h3>
+                        <dl class="help-legend">
+                            <dt class="badge badge-success">Has Subtitles</dt><dd>All preferred languages are covered.</dd>
+                            <dt class="badge badge-partial">Partial</dt><dd>Some preferred languages are missing.</dd>
+                            <dt class="badge badge-warning">Missing</dt><dd>None of your preferred languages are covered.</dd>
+                        </dl>
+                        <details>
+                            <summary>Why does a subtitle I can see count as missing?</summary>
+                            <p>By default, full text tracks count, including hearing-impaired subtitles. Forced-only tracks and bitmap subtitles such as PGS and VobSub are visible but excluded. Open <strong>Media Details</strong> to see why a specific track was excluded.</p>
+                        </details>
+                    </section>
+                    <section class="studio-box card">
+                        <h3 data-icon="folder">Subtitles in subfolders
+                            <button class="studio-link" data-action="scan-settings" data-section="handling" data-control="detect-subdir-external-subtitles">File handling →</button>
+                        </h3>
+                        <details>
+                            <summary>How do I copy subtitles next to a video?</summary>
+                            <p>Enable <strong>Detect external subtitles in subdirectory</strong>. In <strong>Media Files</strong>, look for subfolder badges after the embedded tracks. Choose <strong>Copy next to media</strong> on a badge to copy one file.</p>
+                            <p>For automatic copies, also enable <strong>Copy subtitle next to media item</strong>. Keep <strong>External text subtitles</strong> enabled in coverage settings.</p>
+                        </details>
+                        <details>
+                            <summary>How are copied files named?</summary>
+                            <p>The filename combines the video name, language code, source folder and subtitle extension. For example, an English subtitle from <code>3_English</code> becomes <code>Harbour.en.3_English.srt</code>.</p>
+                            <p>Names like <code>3_English</code> are valid, so there’s no rename prompt. If the destination file already exists, SubtitleManager skips the copy.</p>
+                        </details>
+                    </section>
+                    <section class="studio-box card">
+                        <h3 data-icon="lang">Missing / Upgrade
+                            <button class="studio-link" data-action="open-worklist">Open worklist →</button>
+                        </h3>
+                        <details>
+                            <summary>What is a subtitle target?</summary>
+                            <p>Each target pairs one video with one preferred language. A movie missing both English and Slovenian has two targets. The worklist hides categories with no targets.</p>
+                            <p>Turn on <strong>Include upgrades</strong> to see existing subtitles with a known score below your upgrade threshold.</p>
+                        </details>
+                        <details>
+                            <summary>How do I download or retry selected subtitles?</summary>
+                            <p>Select the rows you want and choose <strong>Download selected eligible</strong>. Use <strong>Reset selected retry</strong> to clear retry limits for selected targets that have a retry history. You can also use the actions on a single row.</p>
+                        </details>
+                    </section>
+                    <section class="studio-box card">
+                        <h3 data-icon="search">Media scanning
+                            <button class="studio-link" data-action="scan-settings" data-section="paths" data-control="min-video-size">Scan settings →</button>
+                        </h3>
+                        <details>
+                            <summary>When should I use Scan or Deep Scan?</summary>
+                            <p>Use <strong>Scan</strong> for routine updates. It picks up new videos and changes to subtitle files next to them. With caching enabled, it reuses metadata for unchanged videos.</p>
+                            <p>Use <strong>Deep Scan</strong> if embedded tracks or other video details look out of date. It reads the metadata again for every selected video. For just one video, choose <strong>Rescan this file</strong> in Media Files.</p>
+                        </details>
+                        <details>
+                            <summary>Why didn’t a video appear after scanning?</summary>
+                            <p>In <strong>Settings → Library</strong>, check that the folder is enabled and readable. Expand <strong>Last scan by folder</strong> to look for skipped files or errors. Check the minimum video size, excluded folders and the Dashboard’s <strong>Ignored Items</strong> list.</p>
+                        </details>
+                    </section>
+                    <section class="studio-box card">
+                        <h3 data-icon="server">Providers
+                            <button class="studio-link" data-action="review-providers">Provider settings →</button>
+                        </h3>
+                        <details>
+                            <summary>Why did my search find no subtitles?</summary>
+                            <p>Check <strong>Language coverage</strong> for the language and media type you need. Expand the provider to check its account settings and any errors.</p>
+                            <p>Under <strong>Test a search</strong>, select a provider and click <strong>Choose media</strong>. Select the title and language, then <strong>Run search test</strong>. Compare <strong>Candidates</strong> with <strong>Eligible before download</strong> to see how many matches passed your rules. The test uses saved credentials and downloads no files.</p>
+                        </details>
+                        <details>
+                            <summary>What does a provider cooldown mean?</summary>
+                            <p>A rate limit or a network lookup failure can temporarily pause one provider. Other enabled providers can still search. Check the remaining time beside the provider, then run another search after the cooldown ends.</p>
+                        </details>
+                    </section>
+                    <section class="studio-box card">
+                        <h3 data-icon="tune">Download quality
+                            <button class="studio-link" data-action="scan-settings" data-section="handling" data-control="download-min-score-percent">Quality settings →</button>
+                        </h3>
+                        <details>
+                            <summary>What does the minimum score control?</summary>
+                            <p><strong>Download Min Score</strong> sets the lowest match score you’ll accept. With a 60% minimum, a 55% match is rejected. Raising the minimum can leave more titles without subtitles. Check <strong>Language preferences</strong> for any overrides.</p>
+                        </details>
+                        <details>
+                            <summary>When do automatic upgrades stop?</summary>
+                            <p>With <strong>Replace If Better</strong> enabled, automation can look for a higher score. If <strong>Upgrade Until Score</strong> is 80%, a 70% subtitle can still be upgraded. Once it reaches 80%, automatic score checks stop. You can still search manually.</p>
+                        </details>
+                    </section>
+                </div>
+                <div class="studio-column">
+                    <section class="studio-box card">
+                        <h3 data-icon="pulse">Subtitle health
+                            <button class="studio-link" data-action="scan-settings" data-section="health" data-control="health-incremental">Health &amp; Sync →</button>
+                        </h3>
+                        <dl class="help-legend">
+                            <dt class="badge badge-success">Healthy</dt><dd>No problems found.</dd>
+                            <dt class="badge badge-warning">Needs review</dt><dd>Check the finding before making changes.</dd>
+                            <dt class="badge health-confirmed">Confirmed</dt><dd>A verified problem is ready for repair preview.</dd>
+                        </dl>
+                        <details>
+                            <summary>How do I review a repair before changing files?</summary>
+                            <p>In <strong>Subtitle Health</strong>, filter by <strong>Confirmed</strong> and select up to ten files. Choose <strong>Preview selected</strong> to see the proposed changes. The originals stay in place until you confirm <strong>Repair selected</strong>. Each original is backed up first.</p>
+                        </details>
+                    </section>
+                    <section class="studio-box card">
+                        <h3 data-icon="clock">Automation
+                            <button class="studio-link" data-action="scan-settings" data-section="automation" data-control="automation-download-enabled">Schedules →</button>
+                        </h3>
+                        <details>
+                            <summary>What will the next download run include?</summary>
+                            <p>Choose <strong>Preview next run</strong> in Automation. The estimate uses saved settings and shows eligible items, languages and the run limit. It won’t start a search or download.</p>
+                        </details>
+                        <details>
+                            <summary>Why is a missing subtitle still waiting?</summary>
+                            <p>Check <strong>Automation Queue</strong> on the Dashboard. A recent attempt can delay a retry, and the release age limit can exclude older titles. Retired targets have reached the age and attempt thresholds under <strong>Download timing and retries</strong>.</p>
+                        </details>
+                    </section>
+                    <section class="studio-box card">
+                        <h3 data-icon="file">System logs
+                            <button class="studio-link" data-action="scan-settings" data-section="interface" data-control="log-level">Logging settings →</button>
+                        </h3>
+                        <details>
+                            <summary>How do I find a message?</summary>
+                            <p>In <strong>System Logs</strong>, type in <strong>Search logs</strong> to filter the visible log by message, source or level. Every term must match. Capitalization doesn’t matter.</p>
+                            <p>Use quotes for a phrase. Try <code>"next run" scheduler</code> to find entries containing both the phrase and the word. Press <kbd>Esc</kbd> to clear the search.</p>
+                        </details>
+                        <details>
+                            <summary>How do I search older log files?</summary>
+                            <p>Choose <strong>Expand View</strong> to open the current log. Use <strong>Include</strong> to add older files, then scroll up to load earlier entries.</p>
+                            <p>To search all included files, enter your terms and press <kbd>Enter</kbd> or choose <strong>Search included files</strong>. Typing alone won’t start the search.</p>
+                        </details>
+                    </section>
+                    <section class="studio-box card">
+                        <h3 data-icon="reset">Ignored items
+                            <button class="studio-link" data-action="review-ignored">Open ignored items →</button>
+                        </h3>
+                        <details>
+                            <summary>What happens when I ignore a video?</summary>
+                            <p>SubtitleManager removes the video from <strong>Media Files</strong> and skips its path during future scans and downloads. The video and subtitles remain on disk. Use <strong>Open Ignore Viewer</strong> to review the saved paths.</p>
+                        </details>
+                        <details>
+                            <summary>How do I bring an ignored video back?</summary>
+                            <p>Find the video in <strong>Ignored Items</strong> and choose <strong>Re-add to tracked media</strong>. SubtitleManager removes the path from the ignore list and rescans the file. If it’s still missing, check that the file is accessible and its folder isn’t excluded.</p>
+                        </details>
+                    </section>
+                    <section class="studio-box card">
+                        <h3 data-icon="clock">Subtitle timing
+                            <button class="studio-link" data-action="review-media">Media Files →</button>
+                        </h3>
+                        <details>
+                            <summary>How do I preview a timing correction?</summary>
+                            <p>In <strong>Media Files</strong>, choose <strong>Open details</strong> for a video, then <strong>Open Player</strong>. Select a local SRT, WebVTT, ASS or SSA subtitle and play a scene with dialogue.</p>
+                            <p>If subtitles appear late, try a negative offset such as <code>−500</code> ms to show them half a second earlier. If they appear early, use a positive offset. With focus in the player, press <kbd>[</kbd> or <kbd>]</kbd> for 100 ms steps. Hold <kbd>Shift</kbd> for one-second steps.</p>
+                        </details>
+                        <details>
+                            <summary>How do I save or undo the correction?</summary>
+                            <p>Switch between <strong>Original</strong> and <strong>Corrected</strong> to compare the timing. Choose <strong>Reset</strong> to discard the preview or <strong>Apply</strong> to back up the original and save the correction. After saving, <strong>Restore</strong> offers the most recent available backup.</p>
+                        </details>
+                    </section>
+                    <section class="studio-box card">
+                        <h3 data-icon="shield">Subtitle backups
+                            <button class="studio-link" data-action="scan-settings" data-section="handling" data-control="load-subtitle-backups">Backup history →</button>
+                        </h3>
+                        <details>
+                            <summary>How do I restore an earlier subtitle?</summary>
+                            <p>In <strong>Settings → Subtitles</strong>, choose <strong>Browse backups</strong>. Check the original path, operation and time, then choose <strong>Restore</strong> and confirm. The original video must still be in the library and accessible.</p>
+                            <p>Check the confirmation before replacing an existing file. If replacement is allowed, SubtitleManager backs up that file first. Otherwise, the original path must be empty. A renamed copy stays in place.</p>
+                        </details>
+                        <details>
+                            <summary>How long are backups kept?</summary>
+                            <p>SubtitleManager keeps up to 100 backups for up to 30 days. Older copies can expire sooner when the library reaches the count limit. Choose <strong>Browse backups</strong> to see what’s still available.</p>
+                        </details>
+                    </section>
+                </div>
+            </div>
+        </div>
+
+        <!-- About Tab -->
+        <div id="about-tab" class="tab-content hidden">
+            <div class="studio-layout">
+                <section class="studio-box card">
+                    <h3 data-icon="clock">Changelog <small id="changelog-updated"></small></h3>
+                    <div id="changelog-content" class="doc-content">
+                        <p>Loading changelog…</p>
+                    </div>
+                </section>
+                <section class="studio-box card">
+                    <h3 data-icon="server">Software stack &amp; licenses <small id="about-updated"></small></h3>
+                    <div id="about-content" class="doc-content">
+                        <p>Loading software stack and licenses…</p>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Bar Notification -->
+    <div id="status-bar" class="status-bar">
+        <span id="status-bar-icon"></span>
+        <span id="status-bar-message"></span>
+    </div>
+
+    <!-- Status Notification Overlay -->
+    <div id="status-overlay" class="status-overlay hidden">
+        <div class="flex align-center gap-md">
+            <div class="spinner"></div>
+            <div>
+                <p id="overlay-message" class="font-weight-500">Processing...</p>
+                <p id="overlay-sub-message" class="text-secondary font-size-sm">Please wait</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Scroll Controls -->
+    <div id="scroll-fab-container" class="scroll-fab-container">
+        <button id="btn-scroll-top" class="scroll-fab hidden" data-action="scroll-top" title="Scroll to top" aria-label="Scroll to top">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="18 15 12 9 6 15"></polyline>
+            </svg>
+        </button>
+        <button id="btn-scroll-bottom" class="scroll-fab hidden" data-action="scroll-bottom" title="Scroll to bottom" aria-label="Scroll to bottom">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+        </button>
+    </div>
+
+    <!-- Provider Search Test Modal -->
+    <div id="provider-test-modal" class="modal-overlay hidden" data-action="close-modal-on-overlay" data-modal-action="provider-test" aria-hidden="true">
+        <div class="modal modal-large provider-test-modal">
+            <div class="flex align-center justify-between mb-sm">
+                <div>
+                    <h3 class="mb-0">Test provider search</h3>
+                    <p class="text-secondary small mb-0">Provider: <strong id="provider-test-provider">Provider</strong></p>
+                </div>
+                <button class="btn btn-secondary btn-sm" data-modal-initial-focus data-action="close-provider-test">Close</button>
+            </div>
+            <p class="provider-test-disclosure text-secondary small">Search only — no subtitles will be downloaded. Uses saved credentials.</p>
+            <div class="provider-test-form">
+                <label for="provider-test-media-query">Existing library media</label>
+                <input id="provider-test-media-query" type="search" placeholder="Search title or path…" data-action="provider-test-query-input" autocomplete="off">
+                <select id="provider-test-media" size="5" data-action="provider-test-media-change" aria-label="Existing library media"></select>
+                <button id="provider-test-more" type="button" class="btn btn-secondary btn-sm hidden" data-action="provider-test-more">Show more titles</button>
+                <fieldset class="provider-test-languages">
+                    <legend>Requested languages</legend>
+                    <div class="flex align-center gap-sm mb-sm">
+                        <input id="provider-test-language-query" type="search" aria-label="Filter languages" placeholder="Filter by name or code…" data-action="provider-test-language-filter" autocomplete="off">
+                        <span id="provider-test-language-status" class="text-secondary small" role="status"></span>
+                    </div>
+                    <div id="provider-test-language-options" class="provider-test-language-options"></div>
+                </fieldset>
+            </div>
+            <p id="provider-test-status" class="provider-test-status text-secondary small">Select an existing library item and requested languages.</p>
+            <div id="provider-test-result" class="provider-test-result" aria-live="polite"></div>
+            <div class="flex justify-end gap-md mt-lg">
+                <button class="btn btn-secondary" data-action="close-provider-test">Cancel</button>
+                <button class="btn btn-primary" id="provider-test-submit" data-action="submit-provider-test">Run search test</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirm-modal" class="modal-overlay hidden" data-action="close-modal-on-overlay" data-modal-action="confirm">
+        <div class="modal confirm-modal">
+            <h3 id="confirm-title" class="mb-sm">Confirm Action</h3>
+            <div id="confirm-message" class="confirm-message text-secondary mb-lg"></div>
+            <div class="flex justify-end gap-md">
+                <button class="btn btn-secondary" data-modal-initial-focus data-action="close-confirm-modal">Cancel</button>
+                <button class="btn btn-danger" id="confirm-yes-btn">Delete</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Manual Conflict Resolution Modal -->
+    <div id="manual-conflict-modal" class="modal-overlay hidden" data-action="close-modal-on-overlay" data-modal-action="manual-conflict">
+        <div class="modal modal-large manual-conflict-modal">
+            <div class="flex align-center justify-between mb-sm">
+                <h3 id="manual-conflict-title" class="mb-0">Resolve Subtitle Conflicts</h3>
+                <button class="btn btn-secondary btn-sm" data-modal-initial-focus data-action="close-manual-conflict-modal">Close</button>
+            </div>
+            <p id="manual-conflict-message" class="text-secondary mb-sm"></p>
+            <p id="manual-conflict-summary" class="text-secondary mb-sm"></p>
+            <div class="manual-conflict-toolbar mb-sm">
+                <button class="btn btn-primary btn-sm" data-action="manual-conflict-accept-all">Accept all</button>
+                <button class="btn btn-secondary btn-sm" data-action="manual-conflict-reject-all">Reject all</button>
+            </div>
+            <div class="media-details-table-wrap">
+                <table class="media-details-table manual-conflict-table">
+                    <thead>
+                        <tr>
+                            <th>Lang</th>
+                            <th>New Provider</th>
+                            <th>New Score</th>
+                            <th>Old Provider</th>
+                            <th>Old Score</th>
+                            <th>Target Path</th>
+                            <th>Reason</th>
+                            <th>Decision</th>
+                        </tr>
+                    </thead>
+                    <tbody id="manual-conflict-table-body">
+                        <tr>
+                            <td colspan="8" class="text-secondary">No conflicts loaded.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <section id="conflict-preview" class="hidden mt-sm" aria-label="Subtitle comparison">
+                <div class="flex align-center justify-between gap-sm">
+                    <strong id="conflict-preview-path" class="small"></strong>
+                    <button class="btn btn-secondary btn-sm" data-action="close-conflict-preview">Hide comparison</button>
+                </div>
+                <div id="conflict-preview-content" aria-live="polite"></div>
+            </section>
+            <div class="flex justify-end gap-md mt-lg">
+                <button class="btn btn-secondary" data-action="close-manual-conflict-modal">Cancel</button>
+                <button class="btn btn-primary" id="manual-conflict-apply-btn" data-action="apply-manual-conflict-decisions">Apply decisions</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Manual Subtitle Language Modal -->
+    <div id="subtitle-language-modal" class="modal-overlay hidden" data-action="close-modal-on-overlay" data-modal-action="subtitle-language">
+        <div class="modal modal-large">
+            <div class="flex align-center justify-between mb-sm">
+                <h3 class="mb-0">Set Subtitle Language</h3>
+                <button class="btn btn-secondary btn-sm" data-modal-initial-focus data-action="close-subtitle-language-modal">Close</button>
+            </div>
+            <p id="subtitle-language-modal-path" class="text-secondary mb-sm"></p>
+            <div class="subtitle-language-preview-wrap mb-md">
+                <label for="subtitle-language-preview" class="text-secondary">Subtitle Preview</label>
+                <pre id="subtitle-language-preview" class="subtitle-language-preview">Loading preview...</pre>
+            </div>
+            <div class="subtitle-language-controls">
+                <label for="subtitle-language-input">Language</label>
+                <div id="subtitle-language-quick" class="subtitle-language-quick mb-sm"></div>
+                <input type="text" id="subtitle-language-input" list="subtitle-language-options" placeholder="Type language code or name (e.g., en, English)">
+                <datalist id="subtitle-language-options"></datalist>
+            </div>
+            <div class="flex justify-end gap-md mt-lg">
+                <button class="btn btn-secondary" data-action="close-subtitle-language-modal">Cancel</button>
+                <button class="btn btn-primary" id="subtitle-language-confirm-btn" data-action="confirm-subtitle-language-rename">Apply & Rename</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Retained inventory details modal -->
+    <div id="inventory-details-modal" class="modal-overlay hidden" data-action="close-modal-on-overlay" data-modal-action="inventory-details" aria-hidden="true">
+        <div class="modal modal-large inventory-details-modal" role="dialog" aria-labelledby="inventory-details-heading">
+            <div class="flex align-center justify-between mb-sm">
+                <h3 id="inventory-details-heading" class="mb-0">Inventory details</h3>
+                <button class="btn btn-secondary btn-sm" data-modal-initial-focus data-action="close-inventory-details">Close</button>
+            </div>
+            <div id="inventory-details-content" class="inventory-details-content"></div>
+        </div>
+    </div>
+
+    <!-- Repair missing links modal -->
+    <div id="downloaded-inventory-repair-modal" class="modal-overlay hidden" data-action="close-modal-on-overlay" data-modal-action="repair" aria-hidden="true">
+        <div class="modal modal-large downloaded-inventory-repair-modal" role="dialog" aria-labelledby="downloaded-inventory-repair-heading">
+            <div class="flex align-center justify-between mb-sm">
+                <div>
+                    <h3 id="downloaded-inventory-repair-heading" class="mb-0">Repair missing links</h3>
+                    <p id="downloaded-inventory-repair-summary" class="text-secondary small mb-0">Previewing metadata-only repairs...</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" data-modal-initial-focus data-action="close-repair-modal">Close</button>
+            </div>
+            <div id="downloaded-inventory-repair-message" class="downloaded-inventory-repair-message text-secondary" role="status"></div>
+            <div id="downloaded-inventory-repair-items" class="downloaded-inventory-repair-items"></div>
+            <div class="flex justify-end gap-md mt-lg">
+                <button id="btn-downloaded-inventory-repair-refresh" class="btn btn-secondary" data-action="repair-refresh-preview">Refresh preview</button>
+                <button id="btn-downloaded-inventory-repair-apply" class="btn btn-primary" data-action="repair-apply" disabled>Apply repairs</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Media Details Modal -->
+    <div id="media-details-modal" class="modal-overlay hidden" data-action="close-modal-on-overlay" data-modal-action="media-details">
+        <div class="modal modal-large media-details-modal">
+            <div class="media-details-modal-header flex align-center justify-between mb-sm">
+                <div class="media-details-header-primary">
+                    <h3 id="media-details-heading" class="mb-0">Media Details</h3>
+                    <div class="media-details-title-row">
+                        <h3 id="media-details-title" class="mb-0">Media Item</h3>
+                        <button
+                            id="btn-media-details-rescan"
+                            class="btn-icon btn-rescan"
+                            title="Rescan this item"
+                            aria-label="Rescan this item"
+                            data-action="rescan-media-details">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M23 4v6h-6"></path>
+                                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                            </svg>
+                        </button>
+                        <span id="media-details-type-badge" class="badge badge-warning hidden">Unknown</span>
+                    </div>
+                </div>
+                <button class="btn btn-secondary btn-sm" data-modal-initial-focus data-action="close-media-details">Close</button>
+            </div>
+            <div class="media-details-path-row mb-sm">
+                <p id="media-details-item-path" class="media-path mb-0"></p>
+                <button class="btn-icon" title="Copy parent folder path" aria-label="Copy parent folder path" data-action="copy-media-details-path">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </svg>
+                </button>
+                <button class="btn-icon" title="Ignore this file" aria-label="Ignore this file" data-action="ignore-media-details-item">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                    </svg>
+                </button>
+            </div>
+            <div id="media-details-content" class="media-details-content">
+                <p class="text-secondary">Loading details...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Folder Browser Modal -->
+    <div id="path-browser-modal" class="modal-overlay hidden" data-action="close-modal-on-overlay" data-modal-action="path-browser">
+        <div class="modal modal-large">
+            <div class="flex align-center justify-between mb-sm">
+                <h3 class="mb-0">Select Folder</h3>
+                <button class="btn btn-secondary btn-sm" data-modal-initial-focus data-action="close-path-browser">Close</button>
+            </div>
+            <p id="path-browser-current" class="text-secondary mb-sm"></p>
+            <div class="setup-actions mb-md">
+                <button class="btn btn-secondary btn-sm" data-action="path-browser-up">Up</button>
+                <button class="btn btn-primary btn-sm" id="browser-add" data-action="select-current-browser-path">Add selected folder</button>
+                <button class="btn btn-secondary btn-sm" id="browser-continue" data-action="continue-browser-path">Add and continue browsing</button>
+            </div>
+            <div id="path-browser-list" class="path-browser-list"></div>
+        </div>
+    </div>
+
+    <div id="log-history-modal" class="modal-overlay hidden" data-action="close-modal-on-overlay" data-modal-action="log-history">
+        <div class="modal modal-log-history">
+            <div class="flex align-center justify-between mb-sm">
+                <div>
+                    <h3 class="mb-0">Expanded System Logs</h3>
+                    <p id="log-history-status" class="text-secondary small mb-0">0 loaded - 0 files</p>
+                </div>
+                <div class="flex gap-sm">
+                    <button class="btn btn-secondary btn-sm" data-action="refresh-log-history">Reload latest</button>
+                    <button class="btn btn-secondary btn-sm" data-action="jump-to-newest-log-history">Scroll to newest</button>
+                    <button class="btn btn-secondary btn-sm" data-modal-initial-focus data-action="close-log-history">Close</button>
+                </div>
+            </div>
+            <div class="log-history-layout">
+                <aside class="log-history-sidebar">
+                    <div class="flex align-center justify-between mb-sm">
+                        <h3 class="mb-0">Retained Files</h3>
+                        <span id="log-history-retained-size" class="text-secondary small">Retained: 0 B</span>
+                    </div>
+                    <div class="flex gap-sm mb-sm">
+                        <button class="btn btn-secondary btn-sm" data-action="load-all-log-history">Include all log files</button>
+                    </div>
+                    <div id="log-history-files" class="log-history-files"></div>
+                </aside>
+                <section class="log-history-main">
+                    <div class="log-controls flex gap-sm mb-sm">
+                        <select id="log-history-level-filter" class="form-select form-select-sm" data-action="log-history-filter-change" title="Log level">
+                            <option value="">All</option>
+                            <option value="ERROR">Error+</option>
+                            <option value="WARNING">Warning+</option>
+                            <option value="INFO">Info+</option>
+                            <option value="ACTIVITY">Activity only</option>
+                            <option value="DEBUG">Debug+</option>
+                        </select>
+                        <details id="log-history-domain-details" class="log-domain-details">
+                            <summary id="log-history-domain-summary" class="btn btn-secondary btn-sm" title="Log sources">Sources: All</summary>
+                            <div class="log-domain-menu">
+                                <label class="log-domain-option">
+                                    <input type="checkbox" id="log-history-domain-all" data-action="toggle-all-log-history-domains">
+                                    <span>All</span>
+                                </label>
+                                <div class="log-domain-separator"></div>
+                                <label class="log-domain-option">
+                                    <input type="checkbox" class="log-history-domain-item" data-domain="app" data-action="log-history-domain-selection-change">
+                                    <span>app</span>
+                                </label>
+                                <label class="log-domain-option">
+                                    <input type="checkbox" class="log-history-domain-item" data-domain="api" data-action="log-history-domain-selection-change">
+                                    <span>api</span>
+                                </label>
+                                <label class="log-domain-option">
+                                    <input type="checkbox" class="log-history-domain-item" data-domain="scan" data-action="log-history-domain-selection-change">
+                                    <span>scan</span>
+                                </label>
+                                <label class="log-domain-option">
+                                    <input type="checkbox" class="log-history-domain-item" data-domain="download" data-action="log-history-domain-selection-change">
+                                    <span>download</span>
+                                </label>
+                                <label class="log-domain-option">
+                                    <input type="checkbox" class="log-history-domain-item" data-domain="subliminal" data-action="log-history-domain-selection-change">
+                                    <span>subliminal</span>
+                                </label>
+                                <label class="log-domain-option">
+                                    <input type="checkbox" class="log-history-domain-item" data-domain="scheduler" data-action="log-history-domain-selection-change">
+                                    <span>scheduler</span>
+                                </label>
+                                <label class="log-domain-option">
+                                    <input type="checkbox" class="log-history-domain-item" data-domain="storage" data-action="log-history-domain-selection-change">
+                                    <span>storage</span>
+                                </label>
+                            </div>
+                        </details>
+                        <input
+                            id="log-history-query"
+                            type="text"
+                            class="log-query-input"
+                            placeholder="Search logs..."
+                            aria-label="Search expanded logs"
+                            title="Supports multi-word AND search and quoted phrases, e.g. &quot;next run&quot; scheduler"
+                            data-action="log-history-query-input"
+                            data-keydown-action="log-history-query-keydown">
+                        <button id="btn-log-history-query-clear" class="btn btn-secondary btn-sm" data-action="clear-log-history-query" disabled>Clear</button>
+                        <button class="btn btn-secondary btn-sm" data-action="submit-log-history-search">Search included files</button>
+                        <div class="log-divider"></div>
+                        <button class="btn btn-secondary btn-sm" id="btn-log-history-wrap" data-action="toggle-log-wrap">Wrap: Off</button>
+                    </div>
+                    <div id="log-history-search-status" class="log-history-search-status text-secondary small">Browsing included history - 1 file.</div>
+                    <div id="log-history-loader" class="log-history-loader"></div>
+                    <div id="log-history-viewer" class="log-viewer log-history-viewer" data-action="log-history-scroll">
+                        <div class="log-entry">Loading logs...</div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <script src="modules/health.js?v=studio-3"></script>
+    <script src="app.js?v=studio-3"></script>
+    <script type="module" src="modules/bootstrap.js?v=studio-3"></script>
+    <script type="module" src="modules/setup.js"></script>
+</body>
+
+</html>
