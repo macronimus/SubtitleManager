@@ -25,9 +25,8 @@ and limits each download run to ten items. Both schedules start disabled.
 ## Run with Docker Compose
 
 The example uses `ghcr.io/macronimus/subtitlemanager:latest` for the latest
-stable release. While the package is private, sign in with `docker login ghcr.io`
-using an account with package access. Once it's public, you can pull the image
-without a GitHub account. No source checkout or local build is needed.
+stable release. Docker Compose pulls the public image directly. No source
+checkout or local build is needed.
 
 You'll need Docker running Linux containers on an x86-64 host, Docker Compose
 v2 or newer, and at least one video folder accessible to Docker. Start with
@@ -125,8 +124,8 @@ After a mount change run `docker compose up -d` again.
 
 ## Troubleshooting
 
-- **Pull denied or tag missing** — Check that the tag exists, your account
-  has access if the package is private, and your host supports the image.
+- **Image pull fails** — Check that Docker can reach `ghcr.io`, the image
+  name and tag are correct, and your host supports Linux x86-64 containers.
 - **Page won't open** — Run `docker compose ps` and
   `docker compose logs --tail=80 subtitlemanager`. If port 8000 is in use,
   change the mapping to `8080:8000`, run `docker compose up -d`
