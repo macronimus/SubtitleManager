@@ -1,0 +1,4 @@
+# Reuse the locked runtime closure and add only the HTTP test client.
+-r requirements.txt
+httpcore==1.0.9
+httpx==0.28.1

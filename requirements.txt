@@ -1,0 +1,53 @@
+# Locked production dependency set for Python 3.11/3.12.
+#
+# Versions are resolved and exercised together in the workspace environment;
+# keep this file fully pinned so Docker and native development install the
+# same runtime closure. Update with the process documented in README.md.
+aiofiles==25.1.0
+APScheduler==3.11.2
+annotated-doc==0.0.4
+annotated-types==0.7.0
+anyio==4.16.0
+babelfish==0.6.1
+beautifulsoup4==4.14.3
+certifi==2026.11.20
+charset-normalizer==3.4.4
+chardet==5.2.0
+click==8.3.1
+click-option-group==0.5.9
+colorama==0.4.6
+defusedxml==0.7.1
+decorator==5.2.1
+dogpile.cache==1.5.0
+enzyme==0.5.2
+fastapi==0.168.0
+guessit==3.8.0
+h11==0.16.0
+idna==3.22
+knowit==0.5.11
+opentelemetry-api==1.46.1
+platformdirs==4.5.1
+pydantic==2.12.5
+pydantic-core==2.41.5
+pydantic-settings==2.16.4
+pymediainfo==7.0.1
+pysubs2==1.8.0
+python-dateutil==2.9.0.post0
+python-dotenv==1.2.4
+PyYAML==6.0.3
+rebulk==3.2.0
+requests==2.34.2
+six==1.17.0
+soupsieve==4.1.5
+srt==3.5.3
+subliminal==2.8.0
+starlette==1.10.0
+stevedore==5.6.0
+tomlkit==0.14.0
+trakit==0.2.5
+typing-extensions==4.16.0
+typing-inspection==0.4.2
+tzdata==2025.3
+tzlocal==5.3.1
+urllib3==2.8.0
+uvicorn==0.40.0
