@@ -24,12 +24,12 @@ and limits each download run to ten items. Both schedules start disabled.
 
 ## Run with Docker Compose
 
-The example targets the proposed **1.13.0** image. Use it once that tag is
+The example targets the **1.13.1** image. Use it once that tag is
 public. You won't need a GitHub account, a source checkout or a local build.
 
 You'll need Docker running Linux containers on an x86-64 host, Docker Compose
-v2 or newer, and an existing folder of videos accessible to Docker. Start with
-a copy of one video. The example grants write access to the selected folder.
+v2 or newer, and at least one video folder accessible to Docker. Start with
+a copy of one video. The example grants write access to the mounted folders.
 
 The `8000:8000` mapping publishes port 8000 on all host interfaces by default.
 SubtitleManager has no sign-in screen and can modify files. Restrict access
@@ -37,23 +37,22 @@ to your trusted network and keep the port off the public internet.
 
 1. Make a new folder called `subtitlemanager-home`. Save [compose.yaml](compose.yaml)
    there, or copy the example below into a file with that name.
-2. Save [.env.example](.env.example) as `.env` in the same folder. Set
-   `MEDIA_DIR` to an **absolute path on the Docker host**, for example
-   `MEDIA_DIR=/srv/videos` or `MEDIA_DIR=C:/Videos`. Quote paths containing spaces.
+2. Replace `/srv/videos/Movies` and `/srv/videos/TV Shows` with the absolute
+   paths on your Docker host. On Windows, for example, use `C:/Videos/Movies`.
+   Keep the quotes and the `/media/...` paths on the right. Remove the line
+   for any folder you don't use.
 3. Open a terminal in that folder and run the commands below the example.
 
 ```yaml
 services:
   subtitlemanager:
-    image: ghcr.io/macronimus/subtitlemanager:1.13.0
+    image: ghcr.io/macronimus/subtitlemanager:1.13.1
     restart: unless-stopped
     ports:
       - "8000:8000"
     volumes:
-      - "${MEDIA_DIR:?Set MEDIA_DIR to an existing absolute media folder in .env}:/media:rw"
-      # For separate libraries, replace the /media bind above with these two mounts.
-      # - "/srv/videos/Movies:/media/Movies:rw"
-      # - "/srv/videos/TV Shows:/media/TV Shows:rw"
+      - "/srv/videos/Movies:/media/Movies:rw"
+      - "/srv/videos/TV Shows:/media/TV Shows:rw"
       - config:/config
       - cache:/cache
       - logs:/logs
@@ -78,8 +77,8 @@ The health check tests the API. The scan below checks your media mount.
 
 ## Check your first video
 
-1. On **Dashboard**, add `/media` or select individual folders such as
-   `/media/Movies` and `/media/TV Shows`.
+1. On **Dashboard**, add the folders you mounted, such as `/media/Movies`
+   and `/media/TV Shows`.
    Select your subtitle languages and click **Save and scan**. Look for your
    video in **Media Library** and open its details. This check works without
    a provider account.
@@ -97,23 +96,21 @@ The health check tests the API. The scan below checks your media mount.
 
 | Container path | What to provide or keep |
 | --- | --- |
-| `/media` | Your host folder. The app runs as UID and GID `1000:1000`. It needs to traverse folders and read videos. Saving or replacing subtitles also needs directory write permission. |
+| `/media/Movies` and `/media/TV Shows` | The app runs as UID and GID `1000:1000`. It needs to traverse folders and read videos. Saving or replacing subtitles also needs directory write permission. |
 | `/config` | Writable volume with settings, provider credentials, library, history, recovery records and subtitle backups. Keep this volume and its backups private. |
 | `/cache` | Writable working data. It can be recreated after a clean stop. |
 | `/logs` | Writable diagnostics. Logs can contain media paths. Redact them before sharing. |
 
 For scan-only use, change `:rw` to `:ro` on each media mount. Keep all three
-named volumes writable. For separate libraries, remove the `MEDIA_DIR` line
-and uncomment the two example mounts. Edit the host paths on the left and
-add `/media/Movies` and `/media/TV Shows` on Dashboard. Check that the host
-folders exist first. Compose can create empty directories for mistyped paths.
+named volumes writable. Check that the host folders exist first. Compose
+can create empty directories for mistyped paths.
 After a mount change run `docker compose up -d` again.
 
 ## Back up and update
 
 1. Finish active jobs and run `docker compose stop`. Back up the entire
    `config` volume with your Docker volume backup tool. Save `compose.yaml`
-   and `.env` privately and back up your media and subtitles separately.
+   privately and back up your media and subtitles separately.
    The app's subtitle backups have retention limits.
 2. In the same folder, change the image tag in `compose.yaml` to a published
    version. Run `docker compose pull`, then `docker compose up -d` and
