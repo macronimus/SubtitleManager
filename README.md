@@ -1,6 +1,6 @@
 # SubtitleManager
 
-SubtitleManager scans movies and TV shows for embedded and external subtitles.
+SubtitleManager scans library folders of Movies and TV shows then searches and downloads external subtitles.
 Use the web app to find missing languages, compare provider results and save
 subtitles beside your videos. You can also preview timing changes and restore
 previous subtitle files.
