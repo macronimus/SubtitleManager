@@ -7,8 +7,6 @@ previous subtitle files.
 
 ![Dashboard showing movies with missing, complete and partial subtitle coverage](screenshots/dashboard.png)
 
-*Screenshots use a fictional library and simulated provider results.*
-
 <details>
 <summary>See subtitle comparisons and automation settings</summary>
 
