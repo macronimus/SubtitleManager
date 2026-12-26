@@ -113,7 +113,12 @@ For read-only mounts, skip the wizard and add folders in **Settings → Library*
 | `/media/Movies` and `/media/TV Shows` | The app runs as UID and GID `1000:1000`. It needs to traverse folders and read videos. Saving or replacing subtitles also needs directory write permission. |
 | `/config` | Writable volume with settings, provider credentials, library, history, recovery records and subtitle backups. Keep this volume and its backups private. |
 | `/cache` | Writable working data. It can be recreated after a clean stop. |
-| `/logs` | Writable diagnostics. Logs can contain media paths. Redact them before sharing. |
+| `/logs` | Writable storage for the current log and retained older files. |
+
+In **System Logs**, choose **Download shown** for the loaded, filtered entries
+or **Download all logs** to include all retained files. Both downloads mask
+recognized credentials, email addresses and network details by default.
+Directory paths and media names stay visible. Review the file before sharing it.
 
 For scan-only use, change `:rw` to `:ro` on each media mount. Keep all three
 named volumes writable. Check that the host folders exist first. Compose
