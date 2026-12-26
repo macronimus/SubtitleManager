@@ -115,9 +115,14 @@ For read-only mounts, skip the wizard and add folders in **Settings → Library*
 | `/cache` | Writable working data. It can be recreated after a clean stop. |
 | `/logs` | Writable storage for the current log and retained older files. |
 
-In **System Logs**, choose **Download shown** for the loaded, filtered entries
-or **Download all logs** to include all retained files. Both downloads mask
-recognized credentials, email addresses and network details by default.
+The default `INFO` level groups repeated provider failures. For example,
+`suppressed=3` means the same warning occurred three more times in that
+worker run. **Settings → Providers → Statistics** still counts every attempt.
+For individual tracebacks, temporarily switch to `DEBUG` in **Settings → System → Logging**.
+
+In the **System Logs** download menu, choose **Download shown** for the loaded, filtered entries
+or **Download all logs** for a ZIP archive with all retained logs in one text file.
+Both downloads mask recognized credentials, email addresses and network details by default.
 Directory paths and media names stay visible. Review the file before sharing it.
 
 For scan-only use, change `:rw` to `:ro` on each media mount. Keep all three
