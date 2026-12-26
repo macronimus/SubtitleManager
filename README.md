@@ -160,3 +160,25 @@ After a mount change run `docker compose up -d` again.
 - **Search works but saving fails** — Check for a read-only mount and verify
   folder permissions for `1000:1000`. Check free space in both the media
   folder and the configuration volume.
+
+## Build from source
+
+From the top of this source tree, run:
+
+    docker build -f docker/Dockerfile -t subtitlemanager:local .
+
+To run this build, follow the Compose instructions above and change the
+image in compose.yaml to **subtitlemanager:local** before starting it.
+Skip the pull step for this locally built image.
+
+To run the tests, create and activate a Python 3.11 or 3.12 virtual
+environment, then run:
+
+    python -m pip install -r requirements-dev.txt
+    python -m unittest discover -s tests
+
+## License
+
+SubtitleManager is licensed under the [GNU General Public License, version 3 only](LICENSE)
+(GPL-3.0-only) and comes without warranty. Dependencies retain their own
+licenses. See [Software Stack & Licenses](docs/ABOUT.md) and [Changelog](CHANGELOG.md).
