@@ -1,0 +1,17 @@
+services:
+  subtitlemanager:
+    image: ghcr.io/macronimus/subtitlemanager:latest
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - "/srv/videos/Movies:/media/Movies:rw"
+      - "/srv/videos/TV Shows:/media/TV Shows:rw"
+      - config:/config
+      - cache:/cache
+      - logs:/logs
+
+volumes:
+  config:
+  cache:
+  logs:

@@ -1,0 +1,193 @@
+/* First-run setup shares Studio's palette, buttons and header. */
+body:not(.setting-up) #setup-wizard,
+.setting-up :is(.tab-content, #scroll-fab-container, #nav-dashboard, #nav-settings, #nav-about),
+#setup-wizard [hidden] { display: none !important; }
+/* The wizard has already collected folders and languages. Keep the first scan action. */
+.wiz-configured #library-setup > :not(:last-child),
+.wiz-configured #library-setup :is(#setup-cancel, #setup-save),
+.wiz-scanning :is(#library-setup, #library-sources) { display: none; }
+.wiz-configured #setup-scan { font-size: 13px; padding: 6px 12px; }
+.setting-up .header { margin-bottom: 0; }
+#setup-wizard {
+    max-width: 900px;
+    margin: clamp(24px, 5vh, 60px) auto 24px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+#setup-wizard svg, .wiz-guide svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+#setup-wizard :is(button,input,select,summary):focus-visible {
+    outline: 2px solid var(--accent-info);
+    outline-offset: 3px;
+}
+#setup-wizard h2 { font-size: 21px; line-height: 1.3; letter-spacing: -.02em; margin: 0 0 7px; outline: none; }
+#setup-wizard p, .wiz-guide p { color: var(--text-secondary); }
+#setup-wizard ol { display: flex; padding: 0; margin: 0 0 24px; list-style: none; }
+#setup-wizard li { position: relative; flex: 1; text-align: center; }
+#setup-wizard li:not(:first-child)::before {
+    content: "";
+    position: absolute;
+    top: 15px;
+    right: calc(50% + 24px);
+    width: calc(100% - 48px);
+    height: 1px;
+    background: var(--border-color);
+}
+#setup-wizard li:is(.done, [aria-current])::before { background: var(--accent-info); }
+#setup-wizard li button {
+    background: none;
+    border: 0;
+    font: 500 13px/1.5 var(--font-family);
+    color: var(--text-tertiary);
+    opacity: 1;
+    cursor: default;
+}
+#setup-wizard li button span {
+    display: grid;
+    place-items: center;
+    width: 31px;
+    height: 31px;
+    margin: 0 auto 7px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    font-weight: 600;
+}
+#setup-wizard .done button { cursor: pointer; color: var(--text-secondary); }
+#setup-wizard .done span { color: var(--accent-info); border-color: currentColor; }
+#setup-wizard li[aria-current] button, #setup-wizard .done button:hover { color: var(--accent-info); font-weight: 650; }
+#setup-wizard li[aria-current] span {
+    background: var(--accent-info);
+    color: var(--bg-primary);
+    border-color: transparent;
+}
+#setup-wizard .card { padding: 0; }
+#setup-wizard form section, #setup-wizard section.card { padding: 26px 30px 20px; }
+#setup-wizard form section { min-height: 342px; }
+#setup-wizard .wiz-intro { display: flex; gap: 30px; align-items: center; justify-content: space-between; }
+#setup-wizard .wiz-intro h2 { font-size: 25px; margin-bottom: 9px; }
+#setup-wizard .wiz-intro p { max-width: 53ch; line-height: 1.65; }
+#setup-wizard .wiz-art { width: 100px; height: 100px; flex: none; margin-right: 42px; }
+#setup-wizard .wiz-section, .wiz-row, .wiz-row > span, .wiz-inline, .wiz-choice, .wiz-actions, .wiz-guide,
+#setup-wizard footer, .wiz-link, .wiz-row > label, .wiz-caption { display: flex; gap: 9px; align-items: center; }
+#setup-wizard .wiz-section { font-size: 15px; padding: 10px 0; margin: 14px 0 0; border-bottom: 1px solid var(--border-color); }
+#setup-wizard .wiz-section svg { color: var(--accent-info); width: 18px; height: 18px; }
+.wiz-row { min-height: 43px; padding: 8px 0; justify-content: space-between; font-size: 13px; overflow-wrap: anywhere; }
+.wiz-row + .wiz-row, #setup-wizard details, .wiz-provider, .wiz-providers > label { border-top: 1px solid var(--border-color); }
+.wiz-row > span:first-child svg { color: var(--text-tertiary); }
+.wiz-good, .wiz-warn { font-size: 13px; font-weight: 500; }
+.wiz-good { color: var(--accent-success); }
+.wiz-warn, #setup-wizard #wiz-error, #setup-wizard #wiz-codes-error { color: var(--accent-warning); }
+#setup-wizard #wiz-error:not(:empty) { padding: 0 30px 14px; font-size: 13px; }
+#setup-wizard footer { border-top: 1px solid var(--border-color); padding: 16px 30px; }
+#setup-wizard .btn { min-height: 35px; justify-content: center; gap: 8px; padding: 6px 14px; }
+.wiz-link {
+    border: none;
+    background: transparent;
+    font: 500 13px var(--font-family);
+    padding: 6px 0;
+    cursor: pointer;
+    color: var(--accent-info);
+}
+#setup-wizard footer .wiz-link { color: var(--text-secondary); margin-right: auto; }
+.wiz-link:hover { text-decoration: underline; }
+#setup-wizard .wiz-caption { justify-content: center; font-size: 12px; color: var(--text-tertiary); margin-top: 16px; }
+#setup-wizard .wiz-caption svg { width: 15px; }
+#setup-wizard :is(input, select) { accent-color: var(--accent-info); }
+#setup-wizard :is(input[type=checkbox],input[type=radio]) { flex: 0 0 15px; height: 15px; width: 15px; cursor: pointer; }
+#setup-wizard :is(select,input[type=number],input[type=text],input[type=password]) {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font: 13px var(--font-family);
+    border-radius: var(--radius-sm);
+    min-height: 35px;
+    padding: 5px 9px;
+    min-width: 0;
+}
+#setup-wizard input[type=number] { width: 88px; }
+#setup-wizard summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: 13px 0; }
+#setup-wizard summary::marker { color: var(--text-tertiary); }
+#setup-wizard details p, #setup-wizard .wiz-choice + p { font-size: 13px; padding-bottom: 10px; }
+.wiz-picker { padding: 14px 0 20px; }
+.wiz-picker label { display: block; font-size: 13px; margin-bottom: 6px; color: var(--text-secondary); }
+.wiz-inline select { flex: 1; }
+.wiz-choice { font-size: 14px; padding: 9px 0; cursor: pointer; }
+.wiz-choice small { display: block; font-size: 13px; color: var(--text-secondary); }
+.wiz-languages { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: 0 12px; }
+.wiz-other { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 5px 9px; margin-top: 8px; font-size: 14px; }
+#setup-wizard #wiz-codes-error { grid-column: -2 / -1; font-size: 13px; }
+#wiz-codes-error:empty { display: none; }
+.wiz-providers { margin-top: 18px; }
+.wiz-provider { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.wiz-account { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); margin-bottom: 10px; }
+.wiz-account label { display: grid; gap: 4px; font-size: 13px; }
+#setup-wizard .wiz-provider details { border: none; }
+#setup-wizard .wiz-provider summary { text-align: right; color: var(--accent-info); }
+#setup-wizard .wiz-provider details[open] { grid-column: 1/-1; padding-bottom: 6px; }
+#setup-wizard .wiz-provider details[open] summary { text-align: left; padding: 0; }
+#setup-wizard details .wiz-providers { margin-top: 0; }
+#wiz-coverage { padding: 10px 0 0; }
+.wiz-modes { display: grid; gap: 9px; margin: 20px 0 8px; }
+.wiz-modes label { padding: 12px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-md); gap: 13px; }
+.wiz-modes label:hover { background: var(--bg-hover); }
+.wiz-modes label:has(:checked) { border-color: var(--accent-info); background: color-mix(in srgb, var(--accent-info) 7%, transparent); }
+.wiz-summary { margin: 18px 0; }
+.wiz-summary .wiz-row > span { flex-shrink: 0; }
+.wiz-actions { text-align: right; gap: 18px; color: var(--text-secondary); }
+.wiz-guide { flex-direction: row; font-size: 14px; padding: 14px 18px; }
+.wiz-guide div { margin-right: auto; }
+
+@media (max-width: 700px) {
+    .setting-up .header { align-items: center; }
+    .setting-up .nav { width: auto; margin-left: auto; flex-wrap: nowrap; }
+    .setting-up .nav-main { display: flex; flex: none; }
+    .setting-up .nav-main .btn { min-height: 34px; padding: 5px 8px; }
+    .setting-up .header h1 { font-size: 18px; }
+    .setting-up .app-icon { width: 23px; height: 23px; }
+    #setup-wizard { margin-top: 20px; }
+    #setup-wizard .wiz-art { display: none; }
+    #setup-wizard .wiz-intro h2 { font-size: 21px; }
+    #setup-wizard ol { margin-bottom: 16px; }
+    #setup-wizard li button { font-size: 11px; }
+    #setup-wizard form section, #setup-wizard section.card { min-height: auto; padding: 18px 16px; }
+    #setup-wizard footer { padding: 13px 16px; gap: 7px; flex-wrap: wrap; }
+    #setup-wizard footer .btn { padding: 8px 10px; min-height: 40px; }
+    #setup-wizard #wiz-error:not(:empty) { padding: 0 16px 14px; }
+    .wiz-row, .wiz-actions { gap: 6px; flex-wrap: wrap; }
+    .wiz-summary .wiz-row { display: block; }
+    .wiz-summary .wiz-actions { text-align: left; justify-content: space-between; }
+    .wiz-summary .wiz-actions span { flex: 1; }
+    .wiz-guide { align-items: start; flex-wrap: wrap; }
+    .wiz-guide div { width: 100%; }
+    .wiz-guide .wiz-link { margin-left:auto; }
+}
+@media (max-width: 530px) {
+    .wiz-inline { flex-wrap: wrap; }
+    .wiz-inline select { flex-basis: 100%; }
+    .wiz-other { grid-template-columns: 1fr; }
+    .wiz-inline button { flex: 1; }
+    #setup-wizard footer.wiz-finish { display: grid; grid-template-columns: 1fr 1fr; }
+    #setup-wizard .wiz-finish .btn-primary { grid-column: 2; }
+    #setup-wizard .wiz-finish .wiz-link + button { justify-self: end; }
+    #setup-wizard li button { font-size: 0; }
+    #setup-wizard li button span { font-size: 13px; margin: 0; }
+    #setup-wizard li:not(:first-child)::before { width: calc(100% - 38px); right: calc(50% + 19px); }
+    #setup-wizard .btn svg { display: none; }
+    #setup-wizard footer { padding-inline: 12px; }
+    #setup-wizard footer .btn { font-size: 12px; padding-inline: 8px; }
+    #setup-wizard footer .wiz-link { font-size: 12px; }
+    #setup-wizard .wiz-caption { gap: 5px; font-size: 11px; }
+    #setup-wizard .wiz-row > span { gap: 5px; }
+    .wiz-row > .wiz-actions { margin-left: auto; }
+    .wiz-languages { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .wiz-provider { display: block; }
+    #setup-wizard .wiz-provider summary { padding: 0 0 10px; text-align: left; }
+}
