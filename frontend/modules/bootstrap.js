@@ -2,8 +2,8 @@ import { ApiRequestError, getApiErrorDetail, getResponseHeaders, requestJson } f
 import { createModalManager } from './modal.js';
 import { createLogFeatureState } from './logs.js';
 import { createMediaFeatureState, createPendingBatchController } from './media-state.js';
-import { initStudioIcons, mountStudioSettings } from './studio.js?v=studio-4';
-import { createProviderTestRunCoordinator, createSettingsFeatureState } from './settings.js?v=studio-4';
+import { initStudioIcons, mountStudioSettings } from './studio.js?v=studio-5';
+import { createProviderTestRunCoordinator, createSettingsFeatureState } from './settings.js?v=studio-5';
 import {
     buildVerificationCompatibilityHint,
     createRequestSequenceGuard,
@@ -11,7 +11,7 @@ import {
     bindTimingControls,
     mountMediaDetailsMarkup,
     updateMountedVerificationPlayerSection
-} from './verification-player.js?v=studio-4';
+} from './verification-player.js?v=studio-5';
 
 // Expose stable, read-only seams for the classic application script. Keeping
 // the bootstrap tiny lets the existing no-build HTML remain the integration

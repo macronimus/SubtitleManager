@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SubtitleManager - Automation Dashboard</title>
-    <link rel="stylesheet" href="styles.css?v=studio-4">
-    <link rel="stylesheet" href="studio.css?v=studio-4">
+    <link rel="stylesheet" href="styles.css?v=studio-5">
+    <link rel="stylesheet" href="studio.css?v=studio-5">
     <link rel="stylesheet" href="setup.css">
     <link rel="icon" sizes="16x16 32x32 48x48" href="favicon.ico">
     <link rel="icon" type="image/svg+xml" sizes="any" href="favicon.svg?v=4">
@@ -388,19 +388,6 @@
                         </div>
                     </div>
 
-                    <div class="flex align-center justify-between gap-sm mb-md">
-                        <p id="media-page-info" class="text-secondary small mb-0" aria-live="polite"></p>
-                        <div class="filter-group">
-                            <label for="media-page-size" class="small text-secondary">Per page</label>
-                            <select id="media-page-size" class="form-select form-select-sm" data-action="apply-filters-change">
-                                <option value="25">25</option>
-                                <option value="50" selected>50</option>
-                                <option value="100">100</option>
-                            </select>
-                            <button id="btn-media-prev" class="btn btn-secondary btn-sm" data-action="media-page" data-direction="-1" disabled>Prev</button>
-                            <button id="btn-media-next" class="btn btn-secondary btn-sm" data-action="media-page" data-direction="1" disabled>Next</button>
-                        </div>
-                    </div>
                     <div class="media-selection flex align-center gap-sm mb-md">
                         <button id="media-select-filtered" class="btn btn-secondary btn-sm" data-action="media-select-filtered" disabled>Select all filtered</button>
                         <button id="media-clear-selection" class="btn btn-secondary btn-sm" data-action="media-clear-selection" disabled>Clear selection</button>
@@ -411,6 +398,19 @@
                         <div class="media-item">
                             <p class="text-secondary">Loading detailed media after cached counts…</p>
                         </div>
+                    </div>
+                </div>
+                <div class="dashboard-pagination">
+                    <p id="media-page-info" class="text-secondary small mb-0" aria-live="polite"></p>
+                    <div class="dashboard-pagination-controls">
+                        <label for="media-page-size" class="small text-secondary">Per page</label>
+                        <select id="media-page-size" class="form-select form-select-sm" data-action="apply-filters-change">
+                            <option value="25">25</option>
+                            <option value="50" selected>50</option>
+                            <option value="100">100</option>
+                        </select>
+                        <button id="btn-media-prev" class="btn btn-secondary btn-sm" data-action="media-page" data-direction="-1" disabled>Prev</button>
+                        <button id="btn-media-next" class="btn btn-secondary btn-sm" data-action="media-page" data-direction="1" disabled>Next</button>
                     </div>
                 </div>
             </div>
@@ -440,7 +440,7 @@
             <section class="card mt-lg collapsible-section collapsed" id="health-section" aria-labelledby="health-heading">
                 <div class="flex align-center justify-between gap-sm health-heading-row">
                     <h3 id="health-heading">
-                        <button type="button" class="flex align-center gap-sm cursor-pointer" id="health-toggle" aria-expanded="false" aria-controls="health-list">
+                        <button type="button" class="flex align-center gap-sm cursor-pointer" id="health-toggle" aria-expanded="false" aria-controls="health-list health-pagination">
                             <svg class="chevron-icon" width="16" height="16" viewBox="0 0 24 24"
                                 fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <polyline points="6 9 12 15 18 9"></polyline>
@@ -472,19 +472,6 @@
                         <div class="spacer"></div>
                         <button class="btn btn-secondary btn-sm" id="health-refresh">Refresh</button>
                     </div>
-                    <div class="flex align-center justify-between gap-sm mb-md">
-                        <p id="health-range" class="text-secondary small mb-0" aria-live="polite"></p>
-                        <div class="filter-group">
-                            <label for="health-page-size" class="small text-secondary">Per page</label>
-                            <select id="health-page-size" class="form-select form-select-sm">
-                                <option value="25" selected>25</option>
-                                <option value="50">50</option>
-                                <option value="100">100</option>
-                            </select>
-                            <button class="btn btn-secondary btn-sm" id="health-prev" disabled>Prev</button>
-                            <button class="btn btn-secondary btn-sm" id="health-next" disabled>Next</button>
-                        </div>
-                    </div>
                     <div class="media-selection flex align-center gap-sm mb-md">
                         <button class="btn btn-secondary btn-sm" id="health-select" disabled>Select confirmed on page</button>
                         <button class="btn btn-secondary btn-sm" id="health-clear" disabled>Clear selection</button>
@@ -498,6 +485,19 @@
                                 <th>Media</th><th>Lang</th><th>Finding</th><th>Evidence</th><th>Status</th><th>Actions</th></tr></thead>
                             <tbody id="health-rows"></tbody>
                         </table>
+                    </div>
+                </div>
+                <div class="dashboard-pagination" id="health-pagination">
+                    <p id="health-range" class="text-secondary small mb-0" aria-live="polite"></p>
+                    <div class="dashboard-pagination-controls">
+                        <label for="health-page-size" class="small text-secondary">Per page</label>
+                        <select id="health-page-size" class="form-select form-select-sm">
+                            <option value="25" selected>25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                        <button class="btn btn-secondary btn-sm" id="health-prev" disabled>Prev</button>
+                        <button class="btn btn-secondary btn-sm" id="health-next" disabled>Next</button>
                     </div>
                 </div>
             </section>
@@ -565,31 +565,15 @@
                             </div>
                         </div>
                     </div>
-                    <div class="worklist-compact-row">
-                        <div class="filter-group">
-                            <span id="worklist-page-info" class="text-secondary small" aria-live="polite">Showing 0-0 of 0</span>
-                            <button class="btn btn-secondary btn-sm" data-action="toggle-worklist-breakdown" aria-expanded="false" aria-controls="worklist-facets">Breakdown</button>
-                        </div>
-                        <div class="filter-group">
-                            <label for="worklist-page-size" class="small text-secondary">Per page</label>
-                            <select id="worklist-page-size" class="form-select form-select-sm" data-action="worklist-page-size">
-                                <option value="25">25</option>
-                                <option value="50" selected>50</option>
-                                <option value="100">100</option>
-                                <option value="200">200</option>
-                            </select>
-                            <button id="worklist-prev" class="btn btn-secondary btn-sm" data-action="worklist-page" data-direction="-1" disabled>Prev</button>
-                            <button id="worklist-next" class="btn btn-secondary btn-sm" data-action="worklist-page" data-direction="1" disabled>Next</button>
-                        </div>
-                    </div>
-                    <div id="worklist-facets" class="worklist-facets hidden mb-md" aria-label="Target breakdown"></div>
                     <div class="media-selection flex align-center gap-sm mb-md">
                         <button id="worklist-select-all" class="btn btn-secondary btn-sm" data-action="worklist-select-all" disabled>Select page</button>
                         <button id="worklist-clear-selection" class="btn btn-secondary btn-sm" data-action="worklist-clear-selection" disabled>Clear selection</button>
                         <span id="worklist-selection-summary" class="text-secondary small" aria-live="polite">0 selected · 0 eligible</span>
                         <button id="worklist-download-selected" class="btn btn-primary btn-sm" data-action="worklist-download-selected" disabled>Download selected eligible</button>
                         <button id="worklist-reset-selected" class="btn btn-secondary btn-sm" data-action="worklist-reset-selected" disabled>Reset selected retry</button>
+                        <button class="btn btn-secondary btn-sm" data-action="toggle-worklist-breakdown" aria-expanded="false" aria-controls="worklist-facets">Breakdown</button>
                     </div>
+                    <div id="worklist-facets" class="worklist-facets hidden mb-md" aria-label="Target breakdown"></div>
                     <div id="worklist-status-message" class="worklist-status-message text-secondary" role="status" aria-live="polite">Expand to load the current worklist.</div>
                     <div class="worklist-table-wrap">
                         <table class="worklist-table">
@@ -608,6 +592,20 @@
                                 <tr><td colspan="7" class="text-secondary">Expand to load the current worklist.</td></tr>
                             </tbody>
                         </table>
+                    </div>
+                </div>
+                <div class="dashboard-pagination">
+                    <span id="worklist-page-info" class="text-secondary small" aria-live="polite">Showing 0-0 of 0</span>
+                    <div class="dashboard-pagination-controls">
+                        <label for="worklist-page-size" class="small text-secondary">Per page</label>
+                        <select id="worklist-page-size" class="form-select form-select-sm" data-action="worklist-page-size">
+                            <option value="25">25</option>
+                            <option value="50" selected>50</option>
+                            <option value="100">100</option>
+                            <option value="200">200</option>
+                        </select>
+                        <button id="worklist-prev" class="btn btn-secondary btn-sm" data-action="worklist-page" data-direction="-1" disabled>Prev</button>
+                        <button id="worklist-next" class="btn btn-secondary btn-sm" data-action="worklist-page" data-direction="1" disabled>Next</button>
                     </div>
                 </div>
             </div>
@@ -670,27 +668,29 @@
                                 placeholder="e.g. 6m" data-action="downloaded-inventory-filters-input">
                         </div>
                         <div class="filter-group filter-query-group">
+                            <label for="downloaded-inventory-filter-query" class="small text-secondary">Search:</label>
                             <input
                                 id="downloaded-inventory-filter-query"
                                 type="text"
-                                class="log-query-input"
-                                placeholder="Search subs.."
+                                class="filter-query-input"
+                                placeholder="Search subtitles..."
                                 data-action="downloaded-inventory-query-input"
                                 data-keydown-action="handle-downloaded-inventory-query-keydown">
                             <button id="btn-downloaded-inventory-query-clear" class="btn btn-secondary btn-sm" data-action="clear-downloaded-inventory-query" disabled>Clear</button>
                         </div>
-                        <div class="spacer"></div>
-                        <button id="btn-downloaded-inventory-repair" class="btn btn-secondary btn-sm" data-action="downloaded-inventory-repair">Repair missing links</button>
-                        <div class="filter-group">
-                            <label for="downloaded-inventory-sort" class="small text-secondary">Sort:</label>
-                        <select id="downloaded-inventory-sort" class="form-select form-select-sm" data-action="downloaded-inventory-filters-change">
-                                <option value="downloaded_new">Downloaded (Newest)</option>
-                                <option value="downloaded_old">Downloaded (Oldest)</option>
-                                <option value="score_desc">Score (High to Low)</option>
-                                <option value="score_asc">Score (Low to High)</option>
-                                <option value="media_name_asc">Media Name (A-Z)</option>
-                                <option value="media_name_desc">Media Name (Z-A)</option>
-                            </select>
+                        <div class="inventory-options">
+                            <button id="btn-downloaded-inventory-repair" class="btn btn-secondary btn-sm" data-action="downloaded-inventory-repair">Repair missing links</button>
+                            <div class="filter-group">
+                                <label for="downloaded-inventory-sort" class="small text-secondary">Sort:</label>
+                                <select id="downloaded-inventory-sort" class="form-select form-select-sm" data-action="downloaded-inventory-filters-change">
+                                    <option value="downloaded_new">Downloaded (Newest)</option>
+                                    <option value="downloaded_old">Downloaded (Oldest)</option>
+                                    <option value="score_desc">Score (High to Low)</option>
+                                    <option value="score_asc">Score (Low to High)</option>
+                                    <option value="media_name_asc">Media Name (A-Z)</option>
+                                    <option value="media_name_desc">Media Name (Z-A)</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
 
@@ -714,20 +714,19 @@
                             </tbody>
                         </table>
                     </div>
-
-                    <div class="downloaded-inventory-pagination mt-md">
-                        <p id="downloaded-inventory-page-info" class="text-secondary small mb-0">Showing 0-0 of 0</p>
-                        <div class="downloaded-inventory-pagination-controls">
-                            <label for="downloaded-inventory-page-size" class="small text-secondary">Page:</label>
+                </div>
+                <div class="dashboard-pagination">
+                    <p id="downloaded-inventory-page-info" class="text-secondary small mb-0" aria-live="polite">Showing 0-0 of 0</p>
+                    <div class="dashboard-pagination-controls">
+                        <label for="downloaded-inventory-page-size" class="small text-secondary">Per page</label>
                         <select id="downloaded-inventory-page-size" class="form-select form-select-sm" data-action="downloaded-inventory-page-size">
-                                <option value="25">25</option>
-                                <option value="50">50</option>
-                                <option value="100">100</option>
-                                <option value="200">200</option>
-                            </select>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                            <option value="200">200</option>
+                        </select>
                         <button id="btn-downloaded-inventory-prev" class="btn btn-secondary btn-sm" data-action="downloaded-inventory-page" data-direction="-1" disabled>Prev</button>
                         <button id="btn-downloaded-inventory-next" class="btn btn-secondary btn-sm" data-action="downloaded-inventory-page" data-direction="1" disabled>Next</button>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -1892,9 +1891,9 @@
         </div>
     </div>
 
-    <script src="modules/health.js?v=studio-4"></script>
-    <script src="app.js?v=studio-4"></script>
-    <script type="module" src="modules/bootstrap.js?v=studio-4"></script>
+    <script src="modules/health.js?v=studio-5"></script>
+    <script src="app.js?v=studio-5"></script>
+    <script type="module" src="modules/bootstrap.js?v=studio-5"></script>
     <script type="module" src="modules/setup.js"></script>
 </body>
 

@@ -190,7 +190,7 @@ window.subtitleHealth = (() => {
     function showPage(number) {
         clearTimeout(timer);
         page = number;
-        el('list').querySelector('.worklist-table-wrap').scrollTop = 0;
+        resetPageScroll(el('list').querySelector('.worklist-table-wrap'));
         return refresh();
     }
     function setExpanded(expanded) {

@@ -37,6 +37,20 @@ class FrontendStage2Contracts(unittest.TestCase):
         self.assertEqual(menu, re.findall(r'<option value="([^"]+)"', selector))
         self.assertEqual(["studio-dark", "studio-light"], menu)
 
+    def test_dashboard_pagination_follows_results(self) -> None:
+        for name, results in (("media", "media-list"), ("health", "health-rows"),
+                              ("worklist", "worklist-tbody"), ("downloaded-inventory", "downloaded-inventory-tbody")):
+            with self.subTest(section=name):
+                section = self.html.split(f'id="{name}-section"', 1)[1].split('class="card mt-lg', 1)[0]
+                self.assertEqual(section.count('class="dashboard-pagination"'), 1)
+                body, footer = section.split('class="dashboard-pagination"')
+                self.assertIn(f'id="{results}"', body)
+                self.assertIn(f'for="{name}-page-size" class="small text-secondary">Per page</label>', footer)
+                self.assertIn(f'id="{name}-page-size"', footer)
+                self.assertIn(f'{name}-prev"', footer)
+                self.assertIn(f'{name}-next"', footer)
+        self.assertIn('for="downloaded-inventory-filter-query"', self.html)
+
     def test_mobile_lite_keeps_downloaded_inventory_accessible(self) -> None:
         self.assertNotIn(
             "body.mobile-lite-active #dashboard-tab #downloaded-inventory-section",

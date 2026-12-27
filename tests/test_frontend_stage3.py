@@ -28,7 +28,7 @@ class FrontendStage3Contracts(unittest.TestCase):
             'data-action="worklist-clear-selection"',
             'data-action="clear-worklist-query"',
             'aria-controls="worklist-facets"',
-            'class="worklist-compact-row"',
+            'data-action="toggle-worklist-breakdown"',
             'id="worklist-total-badge"',
             'id="worklist-missing-badge"',
             'id="worklist-upgrade-badge"',
@@ -60,9 +60,9 @@ class FrontendStage3Contracts(unittest.TestCase):
         self.assertIn("Missing / Upgrade", help_tab)
         self.assertIn('data-action="open-worklist"', help_tab)
         self.assertIn("hides categories with no targets", help_tab)
-        rows = ('class="filter-bar mt-md"', 'id="worklist-page-info"', 'id="worklist-page-size"',
-                'id="worklist-next"', 'id="worklist-select-all"', 'id="worklist-download-selected"',
-                'class="worklist-table-wrap"')
+        rows = ('class="filter-bar mt-md"', 'id="worklist-select-all"', 'id="worklist-download-selected"',
+                'data-action="toggle-worklist-breakdown"', 'id="worklist-facets"', 'class="worklist-table-wrap"',
+                'id="worklist-page-info"', 'id="worklist-page-size"', 'id="worklist-next"')
         positions = [worklist.index(marker) for marker in rows]
         self.assertEqual(sorted(positions), positions)
 
@@ -72,7 +72,7 @@ class FrontendStage3Contracts(unittest.TestCase):
         self.assertIn(".worklist-table td:nth-child(n)", self.styles)
         self.assertIn("min-height: 44px", self.styles)
         self.assertIn(".worklist-row-actions", self.styles)
-        self.assertIn(".worklist-compact-row", self.styles)
+        self.assertIn(".dashboard-pagination-controls", self.styles)
         self.assertIn(".worklist-facet-badge", self.styles)
         self.assertIn(".worklist-status-message:empty", self.styles)
         mobile_actions = self.styles.rsplit(".worklist-row-actions {", 1)[1].split("}", 1)[0]

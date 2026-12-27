@@ -1211,7 +1211,7 @@ function dispatchDelegatedAction(event) {
         case 'media-download-selected': downloadMediaBatch([...selectedMediaPaths], true); break;
         case 'media-page':
             mediaPage = Math.max(0, mediaPage + Number(value('direction')));
-            document.getElementById('media-list').scrollTop = 0;
+            resetPageScroll(document.getElementById('media-list'));
             loadMedia({ passive: true });
             break;
         case 'clear-filter-query': clearFilterQuery(); break;
@@ -1506,6 +1506,14 @@ function scrollToDashboardSection(section) {
     section.scrollIntoView({ block: 'start', inline: 'nearest', behavior: reducedMotion ? 'instant' : 'smooth' });
 }
 
+function resetPageScroll(results) {
+    if (!results) return;
+    results.scrollTop = 0;
+    results.scrollLeft = 0;
+    // On narrow screens the entire section body scrolls, including its filters.
+    if (results.parentElement) results.parentElement.scrollTop = 0;
+}
+
 function revealMediaFiles() {
     const section = document.getElementById('media-section');
     if (mobileLiteState.active) {
@@ -1544,7 +1552,7 @@ function applyFilters(debounce = false) {
     localStorage.setItem('libraryFilters', JSON.stringify(libraryFilters));
     updateFilterQueryControls();
     mediaPage = 0;
-    document.getElementById('media-list').scrollTop = 0;
+    resetPageScroll(document.getElementById('media-list'));
     clearTimeout(mediaSearchTimer);
     mediaSearchTimer = null;
     if (!debounce) return loadMedia({ passive: true });
@@ -2187,6 +2195,7 @@ function clearDownloadedInventoryQuery() {
 }
 
 function onDownloadedInventoryPageSizeChange() {
+    resetPageScroll(document.querySelector('.downloaded-inventory-table-wrap'));
     applyDownloadedInventoryFilters({ resetOffset: true });
 }
 
@@ -2198,7 +2207,7 @@ function changeDownloadedInventoryPage(direction) {
     const nextOffset = Math.max(0, downloadedInventoryState.offset + (step * downloadedInventoryState.limit));
     if (nextOffset === downloadedInventoryState.offset) return;
     downloadedInventoryState.offset = nextOffset;
-    document.querySelector('.downloaded-inventory-table-wrap')?.scrollTo(0, 0);
+    resetPageScroll(document.querySelector('.downloaded-inventory-table-wrap'));
     loadDownloadedInventoryPage({ preserveOffset: true }).catch(() => {});
 }
 
@@ -3732,6 +3741,7 @@ function onWorklistFilterChange() {
 }
 
 function onWorklistPageSizeChange() {
+    resetPageScroll(document.querySelector('#worklist-content .worklist-table-wrap'));
     worklistState.limit = Math.min(200, Math.max(1, Number(document.getElementById('worklist-page-size')?.value) || WORKLIST_DEFAULT_LIMIT));
     worklistState.offset = 0;
     worklistState.selected.clear();
@@ -3744,7 +3754,7 @@ function changeWorklistPage(direction) {
     const nextOffset = Math.max(0, Number(worklistState.offset) + delta * Number(worklistState.limit));
     if (nextOffset === Number(worklistState.offset) || nextOffset >= Number(worklistState.total)) return;
     worklistState.offset = nextOffset;
-    document.querySelector('#worklist-content .worklist-table-wrap')?.scrollTo(0, 0);
+    resetPageScroll(document.querySelector('#worklist-content .worklist-table-wrap'));
     worklistState.selected.clear();
     loadWorklist({ preserveSelection: true });
 }

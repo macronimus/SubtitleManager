@@ -1645,6 +1645,11 @@ textarea:focus {
     flex-wrap: wrap;
 }
 
+#media-list {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+}
+
 .media-item {
     display: flex;
     justify-content: space-between;
@@ -3109,21 +3114,28 @@ textarea:focus {
     flex-shrink: 0;
 }
 
-label[for="media-page-size"],
-label[for="health-page-size"] {
-    white-space: nowrap;
-}
-
 /* Inventory filter bar needs visible overflow so language dropdown can overlay table rows cleanly. */
 #downloaded-inventory-content .filter-bar {
+    flex-wrap: wrap;
     overflow: visible;
     position: relative;
     z-index: 6;
 }
 
-#downloaded-inventory-content .filter-bar .spacer {
-    flex: 1 1 auto;
+#downloaded-inventory-content .filter-query-group {
+    flex: 1 1 210px;
     min-width: 0;
+}
+
+#downloaded-inventory-filter-query {
+    min-width: 0;
+    width: 100%;
+    max-width: 320px;
+}
+
+.inventory-options {
+    flex-wrap: wrap;
+    justify-content: flex-end;
 }
 
 /* Hide scrollbar for compact look but keep functionality */
@@ -3444,49 +3456,35 @@ label[for="health-page-size"] {
     color: var(--accent-primary);
 }
 
-.downloaded-inventory-pagination {
+/* A sibling of the scrolling content keeps navigation visible at every width. */
+.dashboard-pagination {
     display: flex;
     align-items: center;
-    justify-content: flex-start;
-    gap: var(--spacing-md);
-    margin: var(--spacing-sm) 0 0;
-    width: 100%;
-    box-sizing: border-box;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-sm);
+    flex-shrink: 0;
 }
 
-#downloaded-inventory-page-info {
-    margin-right: auto;
-    text-align: left;
-}
-
-.downloaded-inventory-pagination-controls {
+.dashboard-pagination-controls {
     display: flex;
     align-items: center;
     gap: var(--spacing-sm);
-    flex-wrap: nowrap;
     white-space: nowrap;
     margin-left: auto;
-    justify-content: flex-end;
 }
 
-#downloaded-inventory-page-size {
+.dashboard-pagination-controls select {
     width: 72px;
-    min-width: 72px;
-    max-width: 72px;
     padding-right: 20px;
 }
 
-#downloaded-inventory-filter-query {
-    height: 24px;
-    min-height: 24px;
-    line-height: 1;
-    padding: 2px 8px;
-}
-
-#downloaded-inventory-filter-query {
-    width: 168px;
-    min-width: 130px;
-    flex: 0 1 168px;
+/* Leave room for the floating scroll buttons when the card fills the window. */
+@media (max-width: 1440px) {
+    .dashboard-pagination {
+        padding-right: 32px;
+    }
 }
 
 #downloaded-inventory-language-summary {
@@ -3803,6 +3801,7 @@ label[for="health-page-size"] {
 }
 
 .collapsed .collapsible-content,
+.collapsed .dashboard-pagination,
 .collapsed .log-controls {
     display: none;
 }
@@ -3863,7 +3862,6 @@ label[for="health-page-size"] {
 }
 
 .worklist-heading-badges,
-.worklist-compact-row,
 .worklist-facets {
     display: flex;
     align-items: center;
@@ -3875,15 +3873,15 @@ label[for="health-page-size"] {
     justify-content: flex-end;
 }
 
-.worklist-compact-row {
-    justify-content: space-between;
-    margin-bottom: var(--spacing-md);
+[data-action="toggle-worklist-breakdown"] {
+    margin-left: auto;
 }
 
 #worklist-content .filter-bar {
     flex-wrap: wrap;
 }
 
+.inventory-options,
 .worklist-options {
     display: flex;
     align-items: center;
@@ -3891,11 +3889,11 @@ label[for="health-page-size"] {
     margin-left: auto;
 }
 
-.worklist-compact-row [aria-expanded]::after {
+[data-action="toggle-worklist-breakdown"]::after {
     content: "▾";
 }
 
-.worklist-compact-row [aria-expanded="true"]::after {
+[data-action="toggle-worklist-breakdown"][aria-expanded="true"]::after {
     transform: rotate(180deg);
 }
 
@@ -4198,7 +4196,7 @@ label[for="health-page-size"] {
     }
 
     #worklist-content .filter-bar :is(select, input[type="search"], button),
-    #worklist-content .worklist-compact-row :is(select, button),
+    .dashboard-pagination-controls :is(select, button),
     #worklist-content .media-selection button {
         min-height: 44px;
     }
@@ -4747,28 +4745,6 @@ body.mobile-lite-active #dashboard-tab #automation-queue-card {
         margin-right: 0;
     }
 
-    .downloaded-inventory-pagination {
-        margin-left: 0;
-        margin-right: 0;
-        flex-wrap: nowrap;
-    }
-
-    .downloaded-inventory-pagination-controls {
-        width: auto;
-        justify-content: flex-end;
-        flex-wrap: nowrap;
-    }
-
-    #downloaded-inventory-content .filter-bar {
-        flex-wrap: wrap;
-    }
-
-    #downloaded-inventory-filter-query {
-        width: 168px;
-        min-width: 130px;
-        flex-basis: 168px;
-    }
-
     .downloaded-inventory-media-name-inline {
         max-width: 120px;
     }
@@ -4780,29 +4756,22 @@ body.mobile-lite-active #dashboard-tab #automation-queue-card {
 
 @media (max-width: 600px) {
     #downloaded-inventory-content .filter-bar {
-        flex-wrap: wrap;
         gap: var(--spacing-sm);
         padding: var(--spacing-sm);
     }
 
     #downloaded-inventory-content .filter-group,
-    #downloaded-inventory-content .filter-query-group {
+    .inventory-options {
         min-width: 0;
-        max-width: 100%;
-        flex: 1 1 145px;
+        flex: 1 1 100%;
     }
 
-    #downloaded-inventory-content .filter-query-group {
-        flex-basis: 100%;
+    #downloaded-inventory-content .filter-bar label[for] {
+        flex: 0 0 52px;
     }
 
-    #downloaded-inventory-content .filter-query-group .log-query-input {
-        min-width: 0;
-        width: 100%;
-    }
-
-    #downloaded-inventory-content .filter-bar .spacer {
-        display: none;
+    .inventory-options {
+        gap: var(--spacing-sm);
     }
 
     #btn-downloaded-inventory-repair {
@@ -4849,6 +4818,11 @@ body.mobile-lite-active #dashboard-tab #automation-queue-card {
         white-space: normal;
     }
 
+    .downloaded-inventory-table td:nth-child(n) {
+        width: auto;
+        max-width: none;
+    }
+
     .downloaded-inventory-table td::before {
         color: var(--text-tertiary);
         font-size: 0.68rem;
@@ -4878,6 +4852,10 @@ body.mobile-lite-active #dashboard-tab #automation-queue-card {
         max-width: 100%;
     }
 
+    .downloaded-inventory-status-badge {
+        justify-self: start;
+    }
+
     .downloaded-inventory-media-inline {
         display: flex;
         flex-wrap: wrap;
@@ -4892,15 +4870,13 @@ body.mobile-lite-active #dashboard-tab #automation-queue-card {
         text-overflow: clip;
     }
 
-    .downloaded-inventory-pagination {
-        align-items: flex-start;
-        flex-wrap: wrap;
+    .dashboard-pagination {
+        padding-right: 0;
     }
 
-    .downloaded-inventory-pagination-controls {
-        width: 100%;
+    .dashboard-pagination-controls {
         margin-left: 0;
-        justify-content: flex-start;
+        margin-right: 28px;
         flex-wrap: wrap;
     }
 
