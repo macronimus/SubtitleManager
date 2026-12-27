@@ -45,7 +45,6 @@ class FrontendStage3Contracts(unittest.TestCase):
         section_ids = (
             'id="logs-section"',
             'id="media-section"',
-            'id="ignored-section"',
             'id="worklist-section"',
             'id="downloaded-inventory-section"',
         )

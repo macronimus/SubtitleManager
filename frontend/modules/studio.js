@@ -153,6 +153,9 @@ export function mountStudioSettings({ nav, reveal, select, scan }) {
 
     const [library, scanning] = columns('paths');
     const folders = card(library, 'folder', 'Media folders', byId('path-warning-banner'), byId('settings-folders'));
+    const ignored = add(folders.querySelector('h3'), 'button', 'studio-link', 'Ignored media →');
+    ignored.dataset.action = 'review-ignored';
+    ignored.dataset.mode = 'edit';
     const addRow = byId('new-path').parentElement;
     const browse = disclosure(folders, 'Add a folder', byId('path-mode-help'), addRow);
     const excluded = disclosure(folders, 'Excluded folders', document.querySelector('.settings-excluded-paths-block'));

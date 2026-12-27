@@ -1400,8 +1400,7 @@ textarea:focus {
 }
 
 /* Media List */
-.media-list,
-.ignored-list {
+.media-list {
     background: var(--bg-secondary);
     border-radius: var(--radius-md);
     overflow: hidden;
@@ -1674,45 +1673,76 @@ textarea:focus {
     flex: 1;
 }
 
-#ignored-content .filter-bar {
+.media-section-heading {
     flex-wrap: wrap;
-    justify-content: space-between;
 }
 
-#ignored-content .filter-group {
+#media-section:not(.collapsed) > #media-content {
+    display: flex;
+    flex-direction: column;
+}
+
+#media-content [hidden] {
+    display: none;
+}
+
+#media-content .filter-bar :is(.btn, .filter-age-custom-single) {
+    height: 24px;
+}
+
+#media-content .filter-query-group {
+    width: 310px;
     min-width: 0;
 }
 
-#ignored-query {
+#media-content .filter-query-input {
+    flex: 1;
     min-width: 0;
+    font-family: var(--font-family);
+    font-size: var(--font-size-sm);
 }
 
-#ignored-list .media-item,
+#media-content .media-selection {
+    min-height: 22px;
+    flex-shrink: 0;
+}
+
+#media-section .text-warning {
+    color: var(--accent-warning);
+}
+
+#ignore-draft-status {
+    margin-left: auto;
+}
+
+#ignore-path-count {
+    margin-top: var(--spacing-sm);
+    min-height: 24px;
+}
+
+#media-list, #ignore-viewer-items, #ignore-viewer-text {
+    flex: 1;
+    min-height: min(160px, 40dvh);
+    overflow: auto;
+}
+
 #ignore-viewer-items .media-item {
     gap: var(--spacing-md);
 }
 
-#ignored-list .media-info,
 #ignore-viewer-items .media-info {
     min-width: 0;
     overflow-wrap: anywhere;
 }
 
-#ignore-viewer-panel .modal {
-    max-height: 90dvh;
-    overflow-y: auto;
-}
-
-#ignore-viewer-items {
-    max-height: 32dvh;
-    overflow-y: auto;
+#ignore-viewer-items button {
+    flex-shrink: 0;
 }
 
 .ignore-viewer-textarea {
     white-space: pre;
     width: 100%;
-    min-height: 180px;
-    resize: vertical;
+    resize: none;
     padding: var(--spacing-sm);
     background: var(--bg-tertiary);
     border: 1px solid var(--border-color);
@@ -1720,7 +1750,15 @@ textarea:focus {
     color: var(--text-primary);
     font-family: 'Cascadia Code', 'Courier New', monospace;
     font-size: var(--font-size-sm);
-    line-height: 1.4;
+    line-height: 1.125rem;
+    /* A scrolling line highlight leaves focus in Search and the draft untouched. */
+    --find-color: color-mix(in srgb, var(--accent-info) 24%, transparent);
+    background-image: linear-gradient(var(--find-color), var(--find-color));
+    background-repeat: no-repeat;
+    background-attachment: local;
+    background-size: 100% 1lh;
+    background-position: 0 calc(var(--spacing-sm) + var(--found-row, -2) * 1lh);
+    transition: border-color 0.2s ease;
 }
 
 .media-name {
@@ -3869,7 +3907,7 @@ textarea:focus {
         flex-direction: column;
     }
 
-    #media-list, #ignored-list, .worklist-table-wrap, .downloaded-inventory-table-wrap {
+    .worklist-table-wrap, .downloaded-inventory-table-wrap {
         flex: 1;
         min-height: min(160px, 40dvh);
         overflow-y: auto;
@@ -4190,6 +4228,45 @@ textarea:focus {
     white-space: nowrap;
 }
 
+/* Keep View and Search together above the remaining controls on smaller screens. */
+@media (max-width: 1279px) {
+    #media-content .filter-bar {
+        flex-wrap: wrap;
+    }
+
+    #media-content .filter-query-group {
+        flex: 1 0 calc(100% - 180px);
+    }
+
+    #media-content .filter-query-input {
+        max-width: 320px;
+    }
+}
+
+@media (max-width: 760px) {
+    #media-content .filter-group {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    #media-content .filter-group[data-media-view="library"]:not(.filter-query-group) {
+        flex-basis: calc(50% - var(--spacing-sm));
+    }
+
+    #media-content .filter-bar select {
+        min-width: 0;
+    }
+
+    #media-content .filter-group:not(.filter-query-group) button {
+        flex: 1;
+        justify-content: center;
+    }
+
+    #media-content .filter-bar .spacer {
+        display: none;
+    }
+}
+
 @media (max-width: 600px) {
     .worklist-section-heading {
         align-items: flex-start;
@@ -4201,28 +4278,15 @@ textarea:focus {
         justify-content: flex-start;
     }
 
-    #ignored-content .filter-bar {
-        padding: var(--spacing-sm);
-        gap: var(--spacing-sm);
-    }
-
-    #ignored-content .filter-group {
-        flex: 1 1 100%;
-        justify-content: flex-end;
-    }
-
-    #ignored-query {
-        flex: 1;
-    }
-
-    #ignored-list .media-item {
-        align-items: flex-start;
-    }
-
-    #ignored-section .btn,
-    #ignored-query,
-    #ignore-viewer-panel button {
+    #media-content .filter-bar :is(button, input, select),
+    #ignore-viewer-items button {
         min-height: 44px;
+    }
+
+    #ignore-viewer-items .media-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--spacing-sm);
     }
 
     #worklist-content .filter-bar {
@@ -4472,14 +4536,38 @@ body.mobile-lite-active .mobile-lite-card {
 
 body.mobile-lite-active #dashboard-tab #logs-section,
 body.mobile-lite-active #dashboard-tab #media-section:not(.mobile-revealed),
-body.mobile-lite-active #dashboard-tab #ignored-section:not(.mobile-revealed),
 body.mobile-lite-active #dashboard-tab #automation-queue-card {
     display: none;
+}
+
+.mobile-lite-heading {
+    flex-wrap: wrap;
+}
+
+.mobile-lite-heading .btn {
+    margin-left: auto;
+    min-height: 36px;
 }
 
 .mobile-lite-mode-chip {
     font-size: var(--font-size-xs);
     padding: 2px 6px;
+}
+
+@media (max-width: 480px) {
+    #media-content .filter-group[data-media-view="library"]:not(.filter-query-group) {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        line-height: 16px;
+    }
+
+    #media-content .filter-bar [data-media-view="library"] :is(select, .filter-age-custom-single) {
+        flex: none;
+        width: 100%;
+        min-height: 28px;
+        padding-inline: 3px;
+    }
 }
 
 @media (max-width: 960px) {
@@ -4496,8 +4584,6 @@ body.mobile-lite-active #dashboard-tab #automation-queue-card {
         flex-shrink: 0;
     }
 
-    #media-content .filter-bar,
-    #media-content .filter-group,
     #media-content .media-header,
     #media-content .media-meta,
     #media-content > .flex {
@@ -4507,12 +4593,6 @@ body.mobile-lite-active #dashboard-tab #automation-queue-card {
     #media-content .filter-bar {
         padding: var(--spacing-sm);
         gap: var(--spacing-sm);
-    }
-
-    #media-content .filter-query-group,
-    #media-content .filter-query-input {
-        min-width: 0;
-        flex: 1 1 8rem;
     }
 
     #media-content .media-item {

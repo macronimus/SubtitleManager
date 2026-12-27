@@ -144,7 +144,7 @@ class FrontendItem5Contracts(unittest.TestCase):
             'Delete failed',
             'Copy subtitle failed',
             'Rename subtitle failed',
-            'Failed to load ignore viewer',
+            'Failed to load ignored paths. Try Reload.',
         ):
             self.assertIn(f"showStatus(error?.message || '{fallback}'", self.js)
         self.assertIn("Media details refresh failed: ${error?.message || 'unknown error'}", self.js)

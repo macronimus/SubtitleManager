@@ -2,8 +2,8 @@ import { ApiRequestError, getApiErrorDetail, getResponseHeaders, requestJson } f
 import { createModalManager } from './modal.js';
 import { createLogFeatureState } from './logs.js';
 import { createMediaFeatureState, createPendingBatchController } from './media-state.js';
-import { initStudioIcons, mountStudioSettings } from './studio.js?v=studio-6';
-import { createProviderTestRunCoordinator, createSettingsFeatureState } from './settings.js?v=studio-6';
+import { initStudioIcons, mountStudioSettings } from './studio.js?v=studio-9';
+import { createProviderTestRunCoordinator, createSettingsFeatureState } from './settings.js?v=studio-9';
 import {
     buildVerificationCompatibilityHint,
     createRequestSequenceGuard,
@@ -11,7 +11,7 @@ import {
     bindTimingControls,
     mountMediaDetailsMarkup,
     updateMountedVerificationPlayerSection
-} from './verification-player.js?v=studio-6';
+} from './verification-player.js?v=studio-9';
 
 // Expose stable, read-only seams for the classic application script. Keeping
 // the bootstrap tiny lets the existing no-build HTML remain the integration
@@ -48,7 +48,6 @@ window.subtitleManagerModalManager = manager;
     ['manual-conflict-modal', () => window.closeManualConflictModal?.()],
     ['subtitle-language-modal', () => window.closeSubtitleLanguageModal?.()],
     ['inventory-details-modal', () => window.closeDownloadedInventoryDetails?.()],
-    ['ignore-viewer-panel', () => window.closeIgnoreViewer?.()],
     ['downloaded-inventory-repair-modal', () => window.closeDownloadedInventoryRepair?.()],
     ['media-details-modal', () => window.closeMediaDetailsModal?.()],
     ['path-browser-modal', () => window.closePathBrowser?.()],

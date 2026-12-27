@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SubtitleManager - Automation Dashboard</title>
-    <link rel="stylesheet" href="styles.css?v=studio-6">
-    <link rel="stylesheet" href="studio.css?v=studio-6">
+    <link rel="stylesheet" href="styles.css?v=studio-9">
+    <link rel="stylesheet" href="studio.css?v=studio-9">
     <link rel="stylesheet" href="setup.css">
     <link rel="icon" sizes="16x16 32x32 48x48" href="favicon.ico">
     <link rel="icon" type="image/svg+xml" sizes="any" href="favicon.svg?v=4">
@@ -191,9 +191,10 @@
             </div>
 
             <div id="mobile-lite-section" class="card mobile-lite-card mb-lg hidden">
-                <div class="flex align-center justify-between">
+                <div class="flex align-center gap-sm mobile-lite-heading">
                     <h3>Mobile Quick Actions</h3>
                     <span class="badge badge-info mobile-lite-mode-chip">Lite</span>
+                    <button class="btn btn-secondary btn-sm" data-action="review-media">Media Files →</button>
                 </div>
                 <div id="mobile-lite-stats" class="mobile-lite-stats mt-sm"></div>
                 <div class="mobile-lite-search-row mt-md">
@@ -321,17 +322,32 @@
             </div>
 
             <div class="card collapsible-section" id="media-section" tabindex="-1" aria-label="Media Files">
-                <div class="flex align-center gap-sm">
+                <div class="flex align-center gap-sm media-section-heading">
                     <svg id="media-chevron" class="chevron-icon cursor-pointer" width="16" height="16" viewBox="0 0 24 24"
                         fill="none" stroke="currentColor" stroke-width="2" data-action="toggle-media-files" title="Collapse/Expand Media Files">
                         <polyline points="6 9 12 15 18 9"></polyline>
                     </svg>
                     <h3>Media Files</h3>
+                    <span id="ignore-draft-status" class="small text-warning" role="status"></span>
                 </div>
                 <div id="media-content" class="collapsible-content">
                     <!-- Filter & Sort Bar -->
                     <div class="filter-bar mt-md">
                         <div class="filter-group">
+                            <label for="media-mode" class="small text-secondary">View:</label>
+                            <select id="media-mode" class="form-select form-select-sm" data-action="media-mode" autocomplete="off">
+                                <option value="library">Library</option>
+                                <option value="edit">Ignored media</option>
+                                <option value="remove">Remove individual</option>
+                            </select>
+                        </div>
+                        <div class="filter-group filter-query-group" data-media-view="library">
+                            <label for="filter-query" class="small text-secondary">Search:</label>
+                            <input id="filter-query" type="search" class="filter-query-input" placeholder="Filter by media name..."
+                                data-action="apply-filters-input" data-keydown-action="handle-filter-query-keydown">
+                            <button id="btn-filter-query-clear" class="btn btn-secondary btn-sm" data-action="clear-filter-query" disabled>Clear</button>
+                        </div>
+                        <div class="filter-group" data-media-view="library">
                             <label for="filter-type" class="small text-secondary">Type:</label>
                             <select id="filter-type" class="form-select form-select-sm" data-action="apply-filters-change">
                                 <option value="all" data-base-label="All">All</option>
@@ -340,18 +356,18 @@
                                 <option value="video" data-base-label="Unrecognized">Unrecognized</option>
                             </select>
                         </div>
-                        <div class="filter-group">
+                        <div class="filter-group" data-media-view="library">
                             <label for="filter-status" class="small text-secondary">
                                 Status:
                             </label>
                             <select id="filter-status" class="form-select form-select-sm" data-action="apply-filters-change">
-                                <option value="all" data-base-label="All Status">All Status</option>
+                                <option value="all" data-base-label="All statuses">All statuses</option>
                                 <option value="missing" data-base-label="Missing Subtitles">Missing Subtitles</option>
                                 <option value="partial" data-base-label="Partial Subtitles">Partial Subtitles</option>
                                 <option value="has" data-base-label="Has Subtitles">Has Subtitles</option>
                             </select>
                         </div>
-                        <div class="filter-group">
+                        <div class="filter-group" data-media-view="library">
                             <label for="filter-age" class="small text-secondary">Age:</label>
                             <select id="filter-age" class="form-select form-select-sm" data-action="apply-filters-change">
                                 <option value="all">Any Time</option>
@@ -361,23 +377,28 @@
                                 <option value="custom">Custom</option>
                             </select>
                         </div>
-                        <div id="filter-age-custom-wrap" class="filter-group hidden">
+                        <div id="filter-age-custom-wrap" data-media-view="library" class="filter-group hidden">
                             <label for="filter-age-custom-input" class="small text-secondary" title="Allowed: N or N[d|w|m|y]. Examples: 7, 14d, 2w, 6m, 1y">Custom:</label>
                             <input id="filter-age-custom-input" type="text" value="6m" class="form-select form-select-sm filter-age-custom-single" placeholder="e.g. 6m" title="Allowed: N or N[d|w|m|y]. Examples: 7, 14d, 2w, 6m, 1y" data-action="apply-filters-input">
                         </div>
-                        <div class="filter-group filter-query-group">
-                            <label for="filter-query" class="small text-secondary">Search:</label>
-                            <input
-                                id="filter-query"
-                                type="text"
-                                class="filter-query-input"
-                                placeholder="Filter by media name..."
-                                data-action="apply-filters-input"
-                                data-keydown-action="handle-filter-query-keydown">
-                            <button id="btn-filter-query-clear" class="btn btn-secondary btn-sm" data-action="clear-filter-query" disabled>Clear</button>
+                        <div class="filter-group filter-query-group" hidden data-media-view="edit">
+                            <label for="ignore-find" class="small text-secondary">Search:</label>
+                            <input id="ignore-find" class="filter-query-input" type="search" placeholder="Find in paths..." aria-controls="ignore-viewer-text"
+                                data-action="find-ignored" data-keydown-action="find-ignored-keydown">
+                            <button id="ignore-find-clear" class="btn btn-secondary btn-sm" data-action="clear-ignored-find" disabled>Clear</button>
+                        </div>
+                        <div class="filter-group" hidden data-media-view="edit">
+                            <button id="ignore-find-prev" class="btn btn-secondary btn-sm" data-action="step-ignored-find" data-direction="-1" aria-label="Previous matching path" disabled>Prev</button>
+                            <button id="ignore-find-next" class="btn btn-secondary btn-sm" data-action="step-ignored-find" data-direction="1" aria-label="Next matching path" disabled>Next</button>
+                            <span id="ignore-find-count" class="small text-secondary" role="status"></span>
+                        </div>
+                        <div class="filter-group filter-query-group" hidden data-media-view="remove">
+                            <label for="ignored-query" class="small text-secondary">Search:</label>
+                            <input id="ignored-query" class="filter-query-input" type="search" placeholder="Media name or path" data-action="ignored-search">
+                            <button class="btn btn-secondary btn-sm" id="ignored-clear" data-action="clear-ignored-search" disabled>Clear</button>
                         </div>
                         <div class="spacer"></div>
-                        <div class="filter-group">
+                        <div class="filter-group" data-media-view="library">
                             <label for="sort-by" class="small text-secondary">Sort:</label>
                             <select id="sort-by" class="form-select form-select-sm" data-action="apply-filters-change">
                                 <option value="name-asc">Name (A-Z)</option>
@@ -386,76 +407,50 @@
                                 <option value="date-old">Oldest Created</option>
                             </select>
                         </div>
+                        <div class="filter-group" hidden data-media-view="edit">
+                            <button class="btn btn-secondary btn-sm" id="reload-ignore-viewer" data-action="reload-ignore-viewer">Reload</button>
+                            <button class="btn btn-primary btn-sm" id="save-ignore-viewer" data-action="save-ignore-viewer" disabled>Save paths</button>
+                        </div>
+                        <div class="filter-group" hidden data-media-view="remove">
+                            <button class="btn btn-secondary btn-sm" id="refresh-ignored" data-action="refresh-ignored">Refresh</button>
+                        </div>
+                        <div class="filter-group" hidden data-media-view="remove">
+                            <label for="ignored-sort" class="small text-secondary">Sort:</label>
+                            <select id="ignored-sort" class="form-select form-select-sm" data-action="ignored-sort">
+                                <option value="name-asc">Name (A-Z)</option>
+                                <option value="name-desc">Name (Z-A)</option>
+                            </select>
+                        </div>
                     </div>
 
-                    <div class="media-selection flex align-center gap-sm mb-md">
+                    <div class="media-selection flex align-center gap-sm mb-md" data-media-view="library">
                         <button id="media-select-filtered" class="btn btn-secondary btn-sm" data-action="media-select-filtered" disabled>Select all filtered</button>
                         <button id="media-clear-selection" class="btn btn-secondary btn-sm" data-action="media-clear-selection" disabled>Clear selection</button>
                         <span id="media-selection-count" class="text-secondary small" aria-live="polite">0 selected</span>
                         <button id="media-download-selected" class="btn btn-primary btn-sm" data-action="media-download-selected" disabled>Download selected</button>
                     </div>
-                    <div id="media-list" class="media-container grid gap-md">
+                    <div id="media-list" class="media-container grid gap-md" data-media-view="library">
                         <div class="media-item">
                             <p class="text-secondary">Loading detailed media after cached counts…</p>
                         </div>
                     </div>
+                    <span data-media-view="edit" id="ignore-viewer-hint" class="media-selection flex align-center small text-secondary mb-md" hidden>Scans and downloads skip these files. Enter one file path per line.</span>
+                    <textarea data-media-view="edit" id="ignore-viewer-text" class="ignore-viewer-textarea" hidden aria-label="Ignored paths" aria-describedby="ignore-viewer-hint" placeholder="One file path per line" spellcheck="false" wrap="off" readonly data-action="edit-ignored-paths"></textarea>
+                    <span data-media-view="edit" id="ignore-path-count" class="small text-secondary" hidden></span>
+                    <span data-media-view="remove" id="ignored-removal-hint" class="media-selection flex align-center small text-secondary mb-md" hidden>Files stay on disk. Removing a path triggers a rescan.</span>
+                    <div data-media-view="remove" id="ignore-viewer-items" class="media-list" hidden aria-label="Ignored files"></div>
                 </div>
-                <div class="dashboard-pagination">
+                <div class="dashboard-pagination" id="media-pagination">
                     <p id="media-page-info" class="text-secondary small mb-0" aria-live="polite"></p>
                     <div class="dashboard-pagination-controls">
                         <label for="media-page-size" class="small text-secondary">Per page</label>
-                        <select id="media-page-size" class="form-select form-select-sm" data-action="apply-filters-change">
+                        <select id="media-page-size" class="form-select form-select-sm" data-action="media-page-size">
                             <option value="25">25</option>
                             <option value="50" selected>50</option>
                             <option value="100">100</option>
                         </select>
                         <button id="btn-media-prev" class="btn btn-secondary btn-sm" data-action="media-page" data-direction="-1" disabled>Prev</button>
                         <button id="btn-media-next" class="btn btn-secondary btn-sm" data-action="media-page" data-direction="1" disabled>Next</button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card mt-lg collapsible-section collapsed" id="ignored-section" tabindex="-1">
-                <div class="flex align-center justify-between">
-                    <div class="flex align-center gap-sm">
-                        <svg id="ignored-chevron" class="chevron-icon cursor-pointer" width="16" height="16" viewBox="0 0 24 24"
-                            fill="none" stroke="currentColor" stroke-width="2" data-action="toggle-ignored" title="Collapse/Expand Ignored Items">
-                            <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
-                        <h3>Ignored Items</h3>
-                    </div>
-                    <span id="ignored-count" class="badge badge-info hidden" title="Ignored videos found on disk." aria-live="polite"></span>
-                </div>
-                <div id="ignored-content" class="collapsible-content">
-                    <div class="filter-bar mt-md">
-                        <div class="filter-group filter-query-group">
-                            <label for="ignored-query" class="small text-secondary">Search:</label>
-                            <input id="ignored-query" type="search" class="filter-query-input" placeholder="Media name or path" data-action="ignored-search">
-                            <button id="ignored-clear" class="btn btn-secondary btn-sm" data-action="clear-ignored-search" disabled>Clear</button>
-                        </div>
-                        <div class="filter-group">
-                            <button class="btn btn-secondary btn-sm" data-action="refresh-ignored">Refresh</button>
-                            <button class="btn btn-secondary btn-sm" data-action="open-ignore-viewer" aria-haspopup="dialog">Edit ignored paths</button>
-                        </div>
-                    </div>
-                    <div id="ignored-list" class="ignored-list">
-                        <div class="media-item">
-                            <p class="text-secondary">Loading ignored items…</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="dashboard-pagination">
-                    <p id="ignored-page-info" class="text-secondary small mb-0" aria-live="polite"></p>
-                    <div class="dashboard-pagination-controls">
-                        <label for="ignored-page-size" class="small text-secondary">Per page</label>
-                        <select id="ignored-page-size" class="form-select form-select-sm" data-action="ignored-page-size">
-                            <option value="25">25</option>
-                            <option value="50" selected>50</option>
-                            <option value="100">100</option>
-                            <option value="200">200</option>
-                        </select>
-                        <button id="ignored-prev" class="btn btn-secondary btn-sm" data-action="ignored-page" data-direction="-1" disabled>Prev</button>
-                        <button id="ignored-next" class="btn btn-secondary btn-sm" data-action="ignored-page" data-direction="1" disabled>Next</button>
                     </div>
                 </div>
             </div>
@@ -1403,7 +1398,7 @@
                         </details>
                         <details>
                             <summary>Why didn’t a video appear after scanning?</summary>
-                            <p>In <strong>Settings → Library</strong>, check that the folder is enabled and readable. Expand <strong>Last scan by folder</strong> to look for skipped files or errors. Check the minimum video size, excluded folders and the Dashboard’s <strong>Ignored Items</strong> list.</p>
+                            <p>In <strong>Settings → Library</strong>, check that the folder is enabled and readable. Expand <strong>Last scan by folder</strong> to look for skipped files or errors. Check the minimum video size, excluded folders and <strong>Media Files → Ignored media</strong>.</p>
                         </details>
                     </section>
                     <section class="studio-box card">
@@ -1489,11 +1484,11 @@
                         </h3>
                         <details>
                             <summary>What happens when I ignore a video?</summary>
-                            <p>SubtitleManager removes the video from <strong>Media Files</strong> and skips its path during future scans and downloads. The video and subtitles remain on disk. Use <strong>Edit ignored paths</strong> to update the full list, including paths to files that have moved or disappeared.</p>
+                            <p>SubtitleManager skips the video during scans and downloads. The video and subtitles remain on disk. In <strong>Media Files → Ignored media</strong>, edit one path per line and choose <strong>Save paths</strong>. The list includes files that have moved or disappeared.</p>
                         </details>
                         <details>
                             <summary>How do I bring an ignored video back?</summary>
-                            <p>Find the video in <strong>Ignored Items</strong> and choose <strong>Restore</strong>. SubtitleManager removes the path from the ignore list and rescans the file. If it’s still missing, check that the file is accessible and its folder isn’t excluded.</p>
+                            <p>In <strong>Media Files → Remove individual</strong>, find the video and choose <strong>Remove from list</strong>. SubtitleManager removes the path from the ignore list and rescans the file. If it’s still missing, check that the file is accessible and its folder isn’t excluded.</p>
                         </details>
                     </section>
                     <section class="studio-box card">
@@ -1698,25 +1693,6 @@
         </div>
     </div>
 
-    <div id="ignore-viewer-panel" class="modal-overlay hidden" data-action="close-modal-on-overlay" data-modal-action="ignore-viewer" aria-hidden="true">
-        <div class="modal modal-large" role="dialog" aria-labelledby="ignore-viewer-heading">
-            <div class="flex align-center justify-between mb-sm">
-                <h3 id="ignore-viewer-heading" class="mb-0">Edit ignored paths</h3>
-                <button class="btn btn-secondary btn-sm" data-modal-initial-focus data-action="close-ignore-viewer">Close</button>
-            </div>
-            <p class="text-secondary small mb-md" id="ignore-viewer-hint">This list includes paths to files that have moved or disappeared. Add or remove one path per line, then save. Your media files stay on disk.</p>
-            <textarea id="ignore-viewer-text" class="ignore-viewer-textarea" aria-label="Ignored paths" aria-describedby="ignore-viewer-hint" spellcheck="false" data-action="render-ignore-viewer-items"></textarea>
-            <div class="flex align-center gap-sm mt-md">
-                <button class="btn btn-primary btn-sm" data-action="save-ignore-viewer" disabled>Save</button>
-                <button class="btn btn-secondary btn-sm" data-action="reload-ignore-viewer">Reload</button>
-            </div>
-            <details class="mt-md">
-                <summary class="cursor-pointer">Remove individual paths</summary>
-                <div id="ignore-viewer-items" class="ignored-list mt-md"></div>
-            </details>
-        </div>
-    </div>
-
     <!-- Retained inventory details modal -->
     <div id="inventory-details-modal" class="modal-overlay hidden" data-action="close-modal-on-overlay" data-modal-action="inventory-details" aria-hidden="true">
         <div class="modal modal-large inventory-details-modal" role="dialog" aria-labelledby="inventory-details-heading">
@@ -1916,9 +1892,9 @@
         </div>
     </div>
 
-    <script src="modules/health.js?v=studio-6"></script>
-    <script src="app.js?v=studio-6"></script>
-    <script type="module" src="modules/bootstrap.js?v=studio-6"></script>
+    <script src="modules/health.js?v=studio-9"></script>
+    <script src="app.js?v=studio-9"></script>
+    <script type="module" src="modules/bootstrap.js?v=studio-9"></script>
     <script type="module" src="modules/setup.js"></script>
 </body>
 

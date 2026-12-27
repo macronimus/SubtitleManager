@@ -142,7 +142,6 @@ function createHarness(options = {}) {
     const mediaResponses = [];
     const worklistResponses = [];
     const inventoryResponses = [];
-    const ignoredResponses = [];
     let intervalId = 0;
     let mobileViewport = !!options.mobileViewport;
 
@@ -204,14 +203,13 @@ function createHarness(options = {}) {
         if (String(url).includes('/subtitles/downloaded')) return inventoryResponses.length ? inventoryResponses.shift() : {
             total: 0, offset: 0, limit: 50, has_more: false, items: [], available_languages: []
         };
-        if (String(url).endsWith('/ignored')) return ignoredResponses.length ? ignoredResponses.shift() : [{ path: '/media/ignored.mkv' }];
+        if (String(url).endsWith('/ignored/view')) return '';
         if (String(url).includes('/logs')) return logResponses.shift() || [];
         return {};
     };
 
     const storedValues = new Map(Object.entries({
         logsCollapsed: 'true',
-        ignoredCollapsed: 'true',
         mediaCollapsed: 'true',
         downloadedInventoryCollapsed: 'true',
         worklistCollapsed: 'true',
@@ -253,9 +251,9 @@ function createHarness(options = {}) {
     window.queueTestMedia = (response) => mediaResponses.push(response);
     window.queueTestWorklist = (response) => worklistResponses.push(response);
     window.queueTestInventory = (response) => inventoryResponses.push(response);
-    window.queueTestIgnored = (response) => ignoredResponses.push(response);
     const context = vm.createContext({
         window, document, localStorage,
+        getComputedStyle: () => ({ lineHeight: '18px' }),
         Element: FakeNode,
         HTMLElement: FakeNode,
         HTMLButtonElement: FakeNode,
@@ -335,6 +333,7 @@ function createHarness(options = {}) {
                 confirmAction = async (_, { body }) => { window.confirmation = body; return answer; };
             },
             routes: handlers => { window.testRoutes = handlers; },
+            setMediaMode, reloadIgnoreViewer, saveIgnoreViewer, updateIgnoreEditor, removeIgnoreViewerItem, showIgnoredPage,
             loadSubtitleBackups,
             restoreSubtitleBackup,
             previewManualConflict,
@@ -343,7 +342,6 @@ function createHarness(options = {}) {
             manualConflictSetDecision,
             clearStatusBarHideTimer,
             confirmation: () => window.confirmation,
-            toggleIgnored, loadIgnored, showIgnoredPage,
             toggleDownloadedInventory,
             checkStatus: checkBackgroundStatus,
             syncPolling: syncBackgroundPolling,
@@ -386,7 +384,6 @@ function createHarness(options = {}) {
             queueMedia: (response) => window.queueTestMedia(response),
             queueWorklist: (response) => window.queueTestWorklist(response),
             queueInventory: (response) => window.queueTestInventory(response),
-            queueIgnored: window.queueTestIgnored,
             intervalDelays: () => Array.from(window.testIntervals.values()).map((entry) => entry.delay),
             callCount: (suffix) => window.testCallCount(suffix),
             calls: window.testCalls,
@@ -394,9 +391,7 @@ function createHarness(options = {}) {
         };
     `, context);
 
-    for (const id of ['worklist-section', 'ignored-section']) {
-        getNode(id).classList.add('collapsed');
-    }
+    getNode('worklist-section').classList.add('collapsed');
     context.dashboardHarness.initCollapsible();
     context.dashboardHarness.initDownloadedInventory();
     context.dashboardHarness.initWorklist();
@@ -866,11 +861,11 @@ for (const path of ['/media', '/subtitles/worklist', '/subtitles/downloaded', '/
 }
 assert.equal(dashboard.getNode('worklist-total-badge').textContent, '4 subtitle targets', 'collapsed worklist keeps summary counts');
 
-const panels = ['media', 'worklist', 'ignored', 'downloaded-inventory'].map(name => dashboard.getNode(name + '-section'));
+assert.equal(dashboard.callCount('/ignored'), 0);
+const panels = ['media', 'worklist', 'downloaded-inventory'].map(name => dashboard.getNode(name + '-section'));
 assert.ok(panels.every(panel => !panel.revealed), 'initial load does not scroll');
 dashboard.toggleMedia();
 dashboard.toggleWorklist();
-dashboard.toggleIgnored();
 dashboard.toggleDownloadedInventory();
 for (const panel of panels) {
     assert.deepEqual({ ...panel.revealed }, { block: 'start', inline: 'nearest', behavior: 'smooth' });
@@ -885,7 +880,7 @@ dashboard.toggleMedia();
 dashboard.toggleMedia();
 dashboard.toggleWorklist();
 dashboard.toggleWorklist();
-for (const path of ['/media', '/subtitles/worklist', '/subtitles/downloaded', '/ignored']) {
+for (const path of ['/media', '/subtitles/worklist', '/subtitles/downloaded']) {
     assert.equal(dashboard.callCount(path), 1, `expansion requests ${path} only once`);
 }
 
@@ -1554,50 +1549,130 @@ olderWorklist.resolve(makeWorklist('older-target'));
 assert.equal(await olderQueryLoad, false);
 assert.equal(queryRace.getWorklistState().items[0].target_id, 'newer-target', 'the older response cannot replace newer filtered rows');
 
-const ignored = createHarness({ storage: { ignoredCollapsed: 'false' } });
-const initialIgnored = deferred();
-ignored.queueIgnored(initialIgnored.promise);
-await ignored.loadSummary();
-await releasePreloadPaint(ignored);
-assert.equal(ignored.getNode('ignored-section').classList.contains('collapsed'), false);
-assert.equal(ignored.callCount('/ignored'), 1, 'saved expanded ignored items load after paint');
-assert.match(ignored.getNode('ignored-list').textContent, /Loading ignored items/);
-initialIgnored.reject(new Error('Unavailable'));
-await waitForTask();
-assert.match(ignored.getNode('ignored-list').textContent, /Unavailable/);
-ignored.toggleIgnored();
-ignored.queueIgnored([]);
-ignored.toggleIgnored();
-assert.match(ignored.getNode('ignored-list').textContent, /Loading ignored items/);
-await waitForTask();
-const ignoredRows = () => ignored.getNode('ignored-list').children;
-assert.equal(ignoredRows()[0].children[0].textContent, 'No ignored items found.');
-assert.equal(ignored.getNode('ignored-count').textContent, '0 ignored');
-const ignoredPaths = Array.from({ length: 26 }, (_, i) => ({ path: '/demo/Shows/Example.' + i + '.mkv' }));
-ignoredPaths.push({ path: 'D:\\Films\\Night_Flight.<test>.mkv' });
-ignored.getNode('ignored-page-size').value = '25';
-ignored.queueIgnored(ignoredPaths);
-await ignored.loadIgnored();
-assert.equal(ignored.getNode('ignored-count').textContent, '27 ignored');
+const ignored = createHarness({ storage: { mediaCollapsed: 'false', libraryFilters: '{"status":"ignored"}' } });
+ignored.initFilters();
+assert.equal(ignored.getNode('filter-status').value, 'all', 'retired ignored status is never posted to media search');
+ignored.getNode('sort-by').value = 'date-new';
+ignored.getNode('filter-query').value = 'Alpha';
+await ignored.applyFilters();
+assert.equal(ignored.callCount('/ignored'), 0, 'loading the library does not preload the path editor');
+
+const pathField = ignored.getNode('ignore-viewer-text');
+const ignoredRows = () => ignored.getNode('ignore-viewer-items').children;
+let savedPaths = Array.from({ length: 26 }, (_, i) => '/demo/Shows/Example.' + i + '.mkv');
+const lastPath = 'D:\\Films\\Night_Flight.<test>.mkv';
+savedPaths.push(lastPath);
+let failRead = true;
+let failWrite = false;
+ignored.routes({
+    '/api/ignored/view': ({ body }) => {
+        if (failRead) throw new Error('Unavailable');
+        if (body && failWrite) throw new Error('Busy');
+        if (body) savedPaths = [...new Set(JSON.parse(body).text.split('\n').map(line => line.trim()).filter(Boolean))];
+        return savedPaths.join('\n');
+    },
+    '/api/ignored/view/item': ({ body, method }) => {
+        assert.equal(method, 'DELETE');
+        savedPaths = savedPaths.filter(path => path !== JSON.parse(body).path);
+    }
+});
+await ignored.setMediaMode('edit');
+assert.equal(pathField.readOnly, true);
+assert.ok(ignored.getNode('media-pagination').classList.contains('hidden'));
+failRead = false;
+await ignored.reloadIgnoreViewer();
+assert.equal(pathField.readOnly, false);
+assert.equal(pathField.value, savedPaths.join('\n'));
+assert.equal(ignored.getNode('save-ignore-viewer').disabled, true);
+const view = ignored.getNode('media-mode');
+assert.equal(view.value, 'edit');
+const find = ignored.getNode('ignore-find');
+const found = ignored.getNode('ignore-find-count');
+find.dataset = { action: 'find-ignored', keydownAction: 'find-ignored-keydown' };
+find.closest = () => find;
+pathField.clientHeight = 180;
+pathField.style.setProperty = (name, value) => { pathField.style[name] = value; };
+pathField.style.removeProperty = name => { delete pathField.style[name]; };
+const findPaths = text => {
+    find.value = text;
+    ignored.dispatchDelegatedAction({ type: 'input', target: find });
+};
+findPaths('EXAMPLE');
+assert.equal(found.textContent, '1 of 26');
+ignored.dispatchDelegatedAction({ type: 'keydown', target: find, key: 'Enter', shiftKey: true, preventDefault() {} });
+assert.equal(found.textContent, '26 of 26');
+assert.equal(pathField.style['--found-row'], 25);
+assert.ok(pathField.scrollTop > 0);
+findPaths('night flight');
+assert.equal(found.textContent, '1 of 1');
+assert.equal(pathField.style['--found-row'], 26);
+assert.equal(ignored.getNode('ignore-find-next').disabled, true);
+assert.equal(pathField.value, savedPaths.join('\n'), 'finding a path never filters the editable text');
+assert.equal(ignored.getNode('save-ignore-viewer').disabled, true);
+view.value = 'remove';
+view.dataset = { action: 'media-mode' };
+view.closest = () => view;
+ignored.dispatchDelegatedAction({ type: 'change', target: view });
+assert.equal(ignored.callCount('/ignored/view'), 2, 'both modes reuse one saved list');
+assert.ok(!ignored.getNode('media-pagination').classList.contains('hidden'));
+ignored.getNode('media-page-size').value = '25';
+ignored.showIgnoredPage(0);
 assert.equal(ignoredRows().length, 25);
-ignored.showIgnoredPage(1);
-assert.equal(ignored.getNode('ignored-page-info').textContent, 'Showing 26-27 of 27');
-assert.equal(ignored.getNode('ignored-next').disabled, true);
-assert.equal(ignoredRows()[1].children[1].dataset.path, ignoredPaths[26].path);
+const ignoredNext = ignored.getNode('btn-media-next');
+ignoredNext.dataset = { action: 'media-page', direction: '1' };
+ignoredNext.closest = () => ignoredNext;
+ignored.dispatchDelegatedAction({ type: 'click', target: ignoredNext });
+assert.equal(ignored.getNode('media-page-info').textContent, 'Showing 26-27 of 27');
+assert.equal(ignoredNext.disabled, true);
+assert.equal(ignoredRows()[1].children[1].dataset.path, lastPath);
+await ignored.setMediaMode('edit');
+const draftPaths = savedPaths.slice(0, 25).join('\n');
+pathField.value = draftPaths;
+ignored.updateIgnoreEditor();
+assert.equal(found.textContent, 'No matches', 'find searches unsaved text, not the saved list');
+assert.equal(pathField.style['--found-row'], undefined);
+findPaths('example.12');
+assert.equal(pathField.style['--found-row'], 12);
+assert.equal(ignored.getNode('save-ignore-viewer').disabled, false);
+await ignored.setMediaMode('remove');
+assert.ok(ignoredRows()[0].children[1].disabled);
+await ignored.removeIgnoreViewerItem(lastPath);
+assert.equal(ignored.callCount('/ignored/view/item'), 0, 'an unsaved edit cannot be overwritten by removal');
+await ignored.setMediaMode('library');
+assert.equal(ignored.getNode('filter-query').value, 'Alpha');
+assert.equal(ignored.getNode('sort-by').value, 'date-new');
+assert.equal(ignored.getNode('media-page-size').value, '50');
+assert.equal(ignored.getNode('media-page-info').textContent, 'Showing 1-1 of 1');
+await ignored.setMediaMode('edit');
+assert.equal(pathField.value, draftPaths, 'draft survives a trip through both other modes');
+assert.equal(ignored.callCount('/ignored/view'), 2);
+failWrite = true;
+await ignored.saveIgnoreViewer();
+assert.equal(pathField.value, draftPaths);
+assert.equal(ignored.getNode('save-ignore-viewer').disabled, false);
+failWrite = false;
+pathField.value += '\n  ' + savedPaths[0] + '  \n';
+await ignored.saveIgnoreViewer();
+assert.equal(pathField.value, draftPaths, 'use the saved list after the server removes duplicate paths');
+assert.equal(ignored.getNode('save-ignore-viewer').disabled, true);
+assert.equal(ignored.callCount('/api/settings'), 0);
+await ignored.setMediaMode('remove');
+assert.equal(ignored.getNode('media-page-info').textContent, 'Showing 1-25 of 25');
+assert.equal(ignored.getNode('btn-media-prev').disabled, true);
+savedPaths.push(lastPath);
+await ignored.reloadIgnoreViewer();
+ignored.getNode('ignored-query').value = 'night-flight';
+ignored.showIgnoredPage(0);
+assert.equal(ignoredRows()[0].children[1].dataset.path, lastPath, 'separator differences do not hide results');
 ignored.getNode('ignored-query').value = 'NIGHT flight';
 ignored.showIgnoredPage(0);
-assert.equal(ignored.getNode('ignored-count').textContent, '27 ignored');
 assert.equal(ignoredRows()[0].children[0].children[0].textContent, 'Night Flight <test>');
-assert.equal(ignoredRows()[0].children[1].dataset.path, ignoredPaths[26].path);
-ignored.getNode('ignored-query').value = 'missing';
-ignored.showIgnoredPage(0);
+assert.equal(ignoredRows()[0].children[1].dataset.path, lastPath);
+await ignored.removeIgnoreViewerItem(lastPath);
 assert.equal(ignoredRows()[0].children[0].textContent, 'No matching ignored items.');
-ignored.getNode('ignored-query').value = '';
-ignored.showIgnoredPage(1);
-ignored.queueIgnored(ignoredPaths.slice(0, 25));
-await ignored.loadIgnored();
-assert.equal(ignored.getNode('ignored-page-info').textContent, 'Showing 1-25 of 25');
-assert.equal(ignored.getNode('ignored-prev').disabled, true);
+assert.equal(pathField.value, savedPaths.join('\n'));
+assert.equal(ignored.callCount('/ignored/view/item'), 1);
+ignored.clearStatusBarHideTimer();
 
 const inactive = createHarness({ storage: { mediaCollapsed: 'false', worklistCollapsed: 'false' } });
 await inactive.loadSummary();

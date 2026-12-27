@@ -5,11 +5,9 @@
 const API_BASE = '/api';
 let currentSettings = {};
 let currentMediaFiles = [];
-let currentIgnoredFiles = [];
-let ignoredPage = 0;
-let ignoredLoadCoordinator = { current: null };
-let ignoredLoadState = { loaded: false, error: '', stale: false };
-const inFlightUnignorePaths = new Set();
+let mediaMode = 'library';
+const mediaPageSizes = { library: 50, remove: 50 };
+const ignoredMedia = { paths: null, page: 0, findIndex: 0, busy: false, error: '' };
 let autoScanStatusInterval = null;
 const automationStatusRequests = { current: null };
 const providerStatusRequests = { current: null };
@@ -238,13 +236,16 @@ const DELEGATED_ACTION_EVENT_TYPES = Object.freeze({
     'media-clear-selection': 'click',
     'media-download-selected': 'click',
     'clear-filter-query': 'click',
-    'toggle-ignored': 'click',
+    'media-mode': 'change',
+    'find-ignored': 'input',
+    'find-ignored-keydown': 'keydown',
+    'step-ignored-find': 'click',
+    'clear-ignored-find': 'click',
+    'media-page-size': 'change',
     'ignored-search': 'input',
+    'ignored-sort': 'change',
     'clear-ignored-search': 'click',
     'refresh-ignored': 'click',
-    'ignored-page-size': 'change',
-    'ignored-page': 'click',
-    'open-ignore-viewer': 'click',
     'toggle-downloaded-inventory': 'click',
     'downloaded-inventory-filters-input': 'input',
     'downloaded-inventory-filters-change': 'change',
@@ -263,8 +264,7 @@ const DELEGATED_ACTION_EVENT_TYPES = Object.freeze({
     'clear-downloaded-inventory-query': 'click',
     'downloaded-inventory-page-size': 'change',
     'downloaded-inventory-page': 'click',
-    'close-ignore-viewer': 'click',
-    'render-ignore-viewer-items': 'input',
+    'edit-ignored-paths': 'input',
     'save-ignore-viewer': 'click',
     'reload-ignore-viewer': 'click',
     'open-path-browser': 'click',
@@ -324,7 +324,6 @@ const DELEGATED_ACTION_EVENT_TYPES = Object.freeze({
     'rescan-item': 'click',
     'copy-parent-path': 'click',
     'ignore-item': 'click',
-    'unignore-item': 'click',
     'download-single': 'click',
     'delete-subtitle': 'click',
     'toggle-subtitle-bad-sync': 'click',
@@ -1099,24 +1098,14 @@ function dispatchDelegatedAction(event) {
             document.getElementById(value('control')).focus();
             break;
         case 'review-media':
+        case 'review-ignored':
             event.preventDefault();
-            showTab('dashboard');
+            if (activeTabId !== 'dashboard') showTab('dashboard');
             if (activeTabId !== 'dashboard') return;
             revealMediaFiles();
+            setMediaMode(action === 'review-media' ? 'library' : value('mode') || 'remove');
             refreshVisibleStaleDashboardDetails();
             break;
-        case 'review-ignored': {
-            if (activeTabId === 'help') showTab('dashboard');
-            const section = document.getElementById('ignored-section');
-            section.classList.add('mobile-revealed');
-            if (section.classList.contains('collapsed')) toggleIgnored();
-            else {
-                loadIgnored();
-                scrollToDashboardSection(section);
-            }
-            section.focus({ preventScroll: true });
-            break;
-        }
         case 'clear-media-filters': setMediaFilters(); break;
         case 'open-library-count': openLibraryCount(value('type'), value('status')); break;
         case 'clear-worklist-filters':
@@ -1215,16 +1204,38 @@ function dispatchDelegatedAction(event) {
             updateMediaSelection();
             break;
         case 'media-download-selected': downloadMediaBatch([...selectedMediaPaths], true); break;
+        case 'media-mode': setMediaMode(actionTarget.value); break;
+        case 'find-ignored': findIgnoredPath(0); break;
+        case 'step-ignored-find': findIgnoredPath(Number(value('direction'))); break;
+        case 'find-ignored-keydown':
+            if (event.key === 'Enter' && !event.isComposing) {
+                event.preventDefault();
+                findIgnoredPath(event.shiftKey ? -1 : 1);
+            }
+            break;
+        case 'clear-ignored-find': {
+            const query = document.getElementById('ignore-find');
+            query.value = '';
+            findIgnoredPath(0);
+            query.focus();
+            break;
+        }
+        case 'media-page-size':
+            if (mediaMode === 'remove') showIgnoredPage(0);
+            else applyFilters();
+            break;
         case 'media-page':
+            if (mediaMode === 'remove') {
+                showIgnoredPage(ignoredMedia.page + Number(value('direction')));
+                break;
+            }
             mediaPage = Math.max(0, mediaPage + Number(value('direction')));
             resetPageScroll(document.getElementById('media-list'));
             loadMedia({ passive: true });
             break;
         case 'clear-filter-query': clearFilterQuery(); break;
-        case 'toggle-ignored': toggleIgnored(); break;
         case 'ignored-search':
-        case 'ignored-page-size': showIgnoredPage(0); break;
-        case 'ignored-page': showIgnoredPage(ignoredPage + Number(value('direction'))); break;
+        case 'ignored-sort': showIgnoredPage(0); break;
         case 'clear-ignored-search': {
             const query = document.getElementById('ignored-query');
             query.value = '';
@@ -1232,8 +1243,7 @@ function dispatchDelegatedAction(event) {
             query.focus();
             break;
         }
-        case 'refresh-ignored': loadIgnored(); break;
-        case 'open-ignore-viewer': openIgnoreViewer(); break;
+        case 'refresh-ignored': reloadIgnoreViewer(); break;
         case 'toggle-downloaded-inventory': toggleDownloadedInventory(); break;
         case 'downloaded-inventory-filters-input': applyDownloadedInventoryFilters(); break;
         case 'downloaded-inventory-filters-change': applyDownloadedInventoryFilters(); break;
@@ -1252,8 +1262,7 @@ function dispatchDelegatedAction(event) {
         case 'clear-downloaded-inventory-query': clearDownloadedInventoryQuery(); break;
         case 'downloaded-inventory-page-size': onDownloadedInventoryPageSizeChange(); break;
         case 'downloaded-inventory-page': changeDownloadedInventoryPage(Number(value('direction')) || 0); break;
-        case 'close-ignore-viewer': closeIgnoreViewer(); break;
-        case 'render-ignore-viewer-items': renderIgnoreViewerItems(actionTarget.value); break;
+        case 'edit-ignored-paths': updateIgnoreEditor(); break;
         case 'save-ignore-viewer': saveIgnoreViewer(); break;
         case 'reload-ignore-viewer': reloadIgnoreViewer(); break;
         case 'open-path-browser': openPathBrowser(value('target')); break;
@@ -1321,7 +1330,6 @@ function dispatchDelegatedAction(event) {
         case 'rescan-item': rescanItem(value('path')); break;
         case 'copy-parent-path': copyParentPath(value('path')); break;
         case 'ignore-item': ignoreItem(value('path')); break;
-        case 'unignore-item': unignoreItem(value('path')); break;
         case 'download-single': downloadSingle(value('path')); break;
         case 'delete-subtitle': deleteSubtitle(value('videoPath'), value('language'), value('subtitlePath')); break;
         case 'toggle-subtitle-bad-sync': toggleSubtitleBadSync(value('videoPath'), value('subtitlePath'), value('badSync') === 'true'); break;
@@ -1345,7 +1353,6 @@ function dispatchDelegatedAction(event) {
                 if (modalAction === 'manual-conflict') closeManualConflictModal();
                 if (modalAction === 'subtitle-language') closeSubtitleLanguageModal();
                 if (modalAction === 'media-details') closeMediaDetailsModal();
-                if (modalAction === 'ignore-viewer') closeIgnoreViewer();
                 if (modalAction === 'inventory-details') closeDownloadedInventoryDetails();
                 if (modalAction === 'repair') closeDownloadedInventoryRepair();
                 if (modalAction === 'path-browser') closePathBrowser();
@@ -1415,7 +1422,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 window.addEventListener('beforeunload', (event) => {
-    if (!settingsDraftDirty) return;
+    if (!settingsDraftDirty && !ignoreViewerDirty()) return;
     event.preventDefault();
     event.returnValue = '';
 });
@@ -1471,7 +1478,7 @@ function mediaPageQuery() {
     const { type, status, age, query, sort, ageCustomInput } = libraryFilters;
     const ageHours = age === 'custom' ? resolveCustomAgeInput(ageCustomInput).thresholdHours
         : { today: 24, week: 168, month: 720 }[age] || null;
-    const limit = Number(document.getElementById('media-page-size').value) || 50;
+    const limit = mediaMode === 'library' ? Number(document.getElementById('media-page-size').value) || 50 : mediaPageSizes.library;
     return { type, status, age_hours: ageHours, query, sort, offset: mediaPage * limit, limit };
 }
 
@@ -1494,6 +1501,7 @@ function initFilters() {
             // Keep defaults when persisted JSON is invalid.
         }
     }
+    if (libraryFilters.status === 'ignored') libraryFilters.status = 'all';
     libraryFilters.age = normalizeAgeMode(libraryFilters.age);
     const initialCustomAge = resolveCustomAgeInput(
         libraryFilters.ageCustomInput,
@@ -1546,6 +1554,7 @@ function revealMediaFiles() {
 
 function openLibraryCount(type, status) {
     revealMediaFiles();
+    setMediaMode('library');
     return setMediaFilters(type, status);
 }
 
@@ -3050,8 +3059,6 @@ function initCollapsible() {
     if (isCollapsed) {
         document.getElementById('logs-section').classList.add('collapsed');
     }
-    const ignoredCollapsed = localStorage.getItem('ignoredCollapsed') !== 'false';
-    document.getElementById('ignored-section').classList.toggle('collapsed', ignoredCollapsed);
     const mediaCollapsed = localStorage.getItem('mediaCollapsed') === 'true';
     if (mediaCollapsed) {
         document.getElementById('media-section').classList.add('collapsed');
@@ -3402,19 +3409,6 @@ function setTheme(theme) {
     document.documentElement.setAttribute('data-theme', newTheme);
     localStorage.setItem('theme', newTheme);
     updateThemeControl(newTheme);
-}
-
-function toggleIgnored() {
-    const section = document.getElementById('ignored-section');
-    const isCollapsed = section.classList.toggle('collapsed');
-    localStorage.setItem('ignoredCollapsed', isCollapsed);
-    if (!isCollapsed) {
-        if (ignoredLoadState.loaded) renderIgnoredList(currentIgnoredFiles);
-        if (!ignoredLoadState.loaded || ignoredLoadState.error || ignoredLoadState.stale) {
-            loadIgnored({ passive: !ignoredLoadState.stale });
-        }
-        scrollToDashboardSection(section);
-    }
 }
 
 function toggleMediaFiles() {
@@ -4084,7 +4078,6 @@ function renderDashboardCachedViews() {
     updateStats();
     updateMobileLiteStats();
     if (mediaLoadState.loaded) renderMediaList(currentMediaFiles);
-    if (ignoredLoadState.loaded) renderIgnoredList(currentIgnoredFiles);
     if (worklistState.loaded || worklistState.loading) renderWorklist();
     if (downloadedInventoryState.loaded || downloadedInventoryState.loading) renderDownloadedInventory();
 }
@@ -4097,10 +4090,6 @@ function refreshVisibleStaleDashboardDetails() {
     }
     if (mobileLiteState.active && mobileLiteState.query && !mobileLiteState.loaded && !mobileLiteSearchDebounceTimer) {
         refreshMobileLiteResults();
-    }
-    if ((!ignoredLoadState.loaded || ignoredLoadState.stale || ignoredLoadState.error)
-        && canRenderDashboardDetails('ignored-section')) {
-        loadIgnored({ passive: true });
     }
     if ((!worklistState.loaded || worklistState.stale || worklistState.error)
         && canRenderDashboardDetails('worklist-section')) {
@@ -6678,27 +6667,6 @@ function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-async function loadIgnored(options = {}) {
-    return runCoalescedRefresh(ignoredLoadCoordinator, 'ignored', options, async (requestOptions) => {
-        const initialList = ignoredLoadState.loaded ? null : document.getElementById('ignored-list');
-        if (initialList) initialList.textContent = 'Loading ignored items…';
-        try {
-            const items = await requestJson(`${API_BASE}/ignored`, { cache: 'no-store' });
-            currentIgnoredFiles = Array.isArray(items) ? items : [];
-            ignoredLoadState.loaded = true;
-            ignoredLoadState.error = '';
-            ignoredLoadState.stale = false;
-            renderIgnoredList(currentIgnoredFiles);
-            return true;
-        } catch (error) {
-            ignoredLoadState.error = error?.message || 'Failed to load ignored items';
-            if (initialList) initialList.textContent = `Could not load ignored items. ${ignoredLoadState.error}`;
-            console.error('Failed to load ignored items:', error);
-            if (!requestOptions.passive) showStatus(ignoredLoadState.error, 'error');
-            return false;
-        }
-    });
-}
 function updateScanOverlay(status) {
     const total = status.total || 0;
     const processed = status.processed || 0;
@@ -7026,7 +6994,7 @@ async function downloadManualWithOverwriteFlow(paths, candidateToken = null, mis
 }
 
 async function selectFilteredMedia() {
-    if (mediaLoadState.stale || mediaSelectionRequest) return;
+    if (mediaMode !== 'library' || mediaLoadState.stale || mediaSelectionRequest) return;
     const query = mediaPageQuery();
     mediaSelectionRequest = query;
     updateMediaSelection();
@@ -8681,7 +8649,13 @@ function renderEmbeddedTags(embeddedLanguageKeys) {
 // UI Rendering
 function updateMediaControls() {
     const { stale, error, total, offset, limit } = mediaLoadState;
-    const end = offset + currentMediaFiles.length;
+    document.getElementById('media-list').inert = stale;
+    if (stale || !total) updateMediaSelection();
+    if (mediaMode === 'library') updateMediaPager(total, offset, limit, currentMediaFiles.length, stale, error);
+}
+
+function updateMediaPager(total, offset, limit, count, stale = false, error = '') {
+    const end = offset + count;
     const info = document.getElementById('media-page-info');
     info.textContent = error || (stale
         ? 'Loading media\u2026'
@@ -8690,14 +8664,12 @@ function updateMediaControls() {
         const retry = document.createElement('button');
         retry.className = 'btn btn-secondary btn-sm';
         retry.textContent = 'Retry';
-        retry.dataset.action = 'media-page';
+        retry.dataset.action = mediaMode === 'remove' ? 'refresh-ignored' : 'media-page';
         retry.dataset.direction = '0';
         info.appendChild(retry);
     }
     document.getElementById('btn-media-prev').disabled = stale || offset === 0;
     document.getElementById('btn-media-next').disabled = stale || offset + limit >= total;
-    document.getElementById('media-list').inert = stale;
-    if (stale || !total) updateMediaSelection();
 }
 
 function renderMediaList(pageFiles) {
@@ -8900,12 +8872,6 @@ function renderMediaList(pageFiles) {
     return true;
 }
 
-function showIgnoredPage(page) {
-    ignoredPage = page;
-    resetPageScroll(document.getElementById('ignored-list'));
-    renderIgnoredList(currentIgnoredFiles);
-}
-
 function ignoredMediaName(path) {
     const filename = getMediaDetailsFallbackTitle(path);
     const name = filename.replace(/\.[^.]+$/, '').replace(/[._]+/g, ' ').trim();
@@ -8913,57 +8879,211 @@ function ignoredMediaName(path) {
     return name.replace(/\s+(?:(?:remastered|multi audio|dts|limited edition|bluray|web-dl)\s+)*(?:480|576|720|1080|2160|4320)[pi]\b.*$/i, '') || filename;
 }
 
-function renderIgnoredList(items) {
-    const query = document.getElementById('ignored-query');
-    document.getElementById('ignored-clear').disabled = !query.value;
-    if (!ignoredLoadState.loaded) return;
+// Keep the tracked library mounted so switching views preserves filters, selection and scroll.
+function setMediaMode(mode) {
+    if (mode === mediaMode || !['library', 'edit', 'remove'].includes(mode)) return;
+    const previous = mediaMode;
+    const size = document.getElementById('media-page-size');
+    if (previous !== 'edit') mediaPageSizes[previous] = Number(size.value) || 50;
+    if (mode !== 'edit') size.value = String(mediaPageSizes[mode]);
+    mediaMode = mode;
+    document.getElementById('media-mode').value = mode;
+    for (const part of document.querySelectorAll('#media-content [data-media-view]')) {
+        part.hidden = part.dataset.mediaView !== mode;
+    }
+    document.getElementById('media-pagination').classList.toggle('hidden', mode === 'edit');
+    if (mode === 'library') {
+        updateMediaControls();
+        return;
+    }
+    if (previous === 'library' && !ignoredMedia.busy && !ignoreViewerDirty()) return reloadIgnoreViewer();
+    updateIgnoreEditor();
+}
 
-    const badge = document.getElementById('ignored-count');
-    badge.textContent = items.length + ' ignored';
-    badge.classList.remove('hidden');
-    if (!canRenderDashboardDetails('ignored-section')) return;
+function ignoreViewerDirty() {
+    const editor = document.getElementById('ignore-viewer-text');
+    return editor.value !== (editor.defaultValue || '');
+}
 
-    const term = query.value.trim().toLowerCase();
-    const matches = term ? items.filter(({ path }) =>
-        path.toLowerCase().includes(term) || ignoredMediaName(path).toLowerCase().includes(term)
-    ) : items;
-    const size = Number(document.getElementById('ignored-page-size').value) || 50;
-    ignoredPage = Math.max(0, Math.min(ignoredPage, Math.ceil(matches.length / size) - 1));
-    const start = ignoredPage * size;
-    const page = matches.slice(start, start + size);
-    document.getElementById('ignored-prev').disabled = !start;
-    document.getElementById('ignored-next').disabled = start + size >= matches.length;
-    document.getElementById('ignored-page-info').textContent =
-        `Showing ${matches.length ? start + 1 : 0}-${start + page.length} of ${matches.length}`;
+function updateIgnoreEditor() {
+    const { paths, busy, error } = ignoredMedia;
+    const dirty = ignoreViewerDirty();
+    document.getElementById('ignore-viewer-text').readOnly = busy || paths === null;
+    document.getElementById('reload-ignore-viewer').disabled = busy;
+    document.getElementById('save-ignore-viewer').disabled = busy || !dirty || paths === null;
+    document.getElementById('refresh-ignored').disabled = busy || dirty;
+    document.getElementById('ignore-path-count').textContent = paths === null
+        ? (busy ? 'Loading\u2026' : 'Unavailable') : paths.length + (paths.length === 1 ? ' saved path' : ' saved paths');
+    document.getElementById('ignore-draft-status').textContent = error || (dirty ? 'Ignored media · Unsaved changes' : '');
+    if (mediaMode === 'edit') findIgnoredPath();
+    if (mediaMode === 'remove') renderIgnoredList();
+}
 
-    const list = document.getElementById('ignored-list');
+// Keep punctuation in displayed titles, but treat common filename separators as spaces in searches.
+function ignoredSearchText(text) {
+    return text.toLowerCase().replace(/[._\s-]+/g, ' ').trim();
+}
+
+// Find in the draft without ever filtering the text that Save paths sends.
+function findIgnoredPath(step) {
+    const editor = document.getElementById('ignore-viewer-text');
+    const query = document.getElementById('ignore-find').value;
+    const term = ignoredSearchText(query);
+    const rows = [];
+    if (term) {
+        editor.value.split('\n').forEach((path, row) => {
+            if (ignoredSearchText(path).includes(term)) rows.push(row);
+        });
+    }
+    const count = rows.length;
+    const index = count && step !== 0 ? (ignoredMedia.findIndex + (step || 0) + count) % count : 0;
+    ignoredMedia.findIndex = index;
+    document.getElementById('ignore-find-clear').disabled = !query;
+    document.getElementById('ignore-find-prev').disabled = count < 2;
+    document.getElementById('ignore-find-next').disabled = count < 2;
+    document.getElementById('ignore-find-count').textContent = !term ? '' : count ? (index + 1) + ' of ' + count : 'No matches';
+    if (!count) {
+        editor.style.removeProperty('--found-row');
+        return;
+    }
+    const row = rows[index];
+    editor.style.setProperty('--found-row', row);
+    // Typing in the editor must never move the caret or scroll away from it.
+    if (step !== undefined) {
+        const height = parseFloat(getComputedStyle(editor).lineHeight);
+        editor.scrollTop = (row + 0.5) * height - editor.clientHeight / 2;
+    }
+}
+
+async function readIgnoredPaths() {
+    try {
+        const text = await requestJson(`${API_BASE}/ignored/view`, { cache: 'no-store', responseType: 'text' });
+        if (typeof text !== 'string') throw new Error('Invalid ignored paths response');
+        const editor = document.getElementById('ignore-viewer-text');
+        editor.value = editor.defaultValue = text;
+        ignoredMedia.paths = text.split(/\r?\n/).filter(Boolean).map(path => ({
+            path, name: ignoredMediaName(path), search: ignoredSearchText(path)
+        }));
+        ignoredMedia.error = '';
+        return true;
+    } catch (error) {
+        ignoredMedia.error = 'Could not load paths. Try Reload.';
+        if (!ignoreViewerDirty()) ignoredMedia.paths = null;
+        showStatus(error?.message || 'Failed to load ignored paths. Try Reload.', 'error');
+        return false;
+    }
+}
+
+async function reloadIgnoreViewer() {
+    if (ignoredMedia.busy) return;
+    if (ignoreViewerDirty() && !await confirmAction('Reload ignored paths?', {
+        body: 'Discard your unsaved changes and reload the saved list?', confirmLabel: 'Reload'
+    })) return;
+    ignoredMedia.busy = true;
+    ignoredMedia.error = '';
+    updateIgnoreEditor();
+    try {
+        await readIgnoredPaths();
+    } finally {
+        ignoredMedia.busy = false;
+        updateIgnoreEditor();
+    }
+}
+
+function saveIgnoreViewer() {
+    if (!ignoreViewerDirty()) return;
+    return writeIgnoredPaths('PUT', { text: document.getElementById('ignore-viewer-text').value });
+}
+
+function removeIgnoreViewerItem(path) {
+    if (ignoreViewerDirty() || !path) return;
+    return writeIgnoredPaths('DELETE', { path });
+}
+
+async function writeIgnoredPaths(method, body) {
+    if (ignoredMedia.busy || !ignoredMedia.paths) return;
+    const remove = method === 'DELETE';
+    ignoredMedia.busy = true;
+    updateIgnoreEditor();
+    try {
+        await requestJson(`${API_BASE}/ignored/view${remove ? '/item' : ''}`, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        if (!remove) document.getElementById('ignore-viewer-text').defaultValue = body.text;
+        // The server trims lines and coalesces equivalent paths.
+        await loadMedia();
+        if (await readIgnoredPaths()) {
+            showStatus(remove ? 'Path removed from ignore list' : 'Ignore list saved', 'success');
+        }
+    } catch (error) {
+        showStatus(error?.message || 'Failed to update ignored paths', 'error');
+    } finally {
+        ignoredMedia.busy = false;
+        updateIgnoreEditor();
+    }
+}
+
+function showIgnoredPage(page) {
+    ignoredMedia.page = Math.max(0, page);
+    resetPageScroll(document.getElementById('ignore-viewer-items'));
+    renderIgnoredList();
+}
+
+function renderIgnoredList() {
+    const { paths, busy, error } = ignoredMedia;
+    const draft = ignoreViewerDirty();
+    const list = document.getElementById('ignore-viewer-items');
+    const query = document.getElementById('ignored-query').value;
+    const term = ignoredSearchText(query);
+    document.getElementById('ignored-clear').disabled = !query;
+    const hint = document.getElementById('ignored-removal-hint');
+    hint.textContent = draft ? 'Save or reload your changes in Ignored media before removing a path.'
+        : 'Files stay on disk. Removing a path triggers a rescan.';
+    hint.classList.toggle('text-warning', draft);
+    const matches = (paths || []).filter(item => item.search.includes(term));
+    const direction = document.getElementById('ignored-sort').value === 'name-desc' ? -1 : 1;
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+    matches.sort((a, b) => direction * collator.compare(a.name, b.name));
+    const limit = Number(document.getElementById('media-page-size').value) || 50;
+    ignoredMedia.page = Math.min(ignoredMedia.page, Math.max(0, Math.ceil(matches.length / limit) - 1));
+    const offset = ignoredMedia.page * limit;
+    const page = matches.slice(offset, offset + limit);
+    updateMediaPager(matches.length, offset, limit, page.length, busy, error);
+
     list.replaceChildren();
     if (!page.length) {
         const row = docNode(list, 'div');
         row.className = 'media-item';
-        docNode(row, 'p', term ? 'No matching ignored items.' : 'No ignored items found.').className = 'text-secondary';
+        const message = paths === null ? (busy ? 'Loading ignored paths\u2026' : error)
+            : term ? 'No matching ignored items.' : 'No ignored items found.';
+        docNode(row, 'p', message).className = 'text-secondary';
         return;
     }
-    const maxChars = Number(currentSettings.max_path_display_chars || 150);
-    for (const { path } of page) {
+    for (const { path, name } of page) {
         const row = docNode(list, 'div');
         row.className = 'media-item';
         const info = docNode(row, 'div');
         info.className = 'media-info';
-        const name = ignoredMediaName(path);
         docNode(info, 'p', name).className = 'media-name';
-        const location = docNode(info, 'p', shortenPathForDisplay(path, maxChars));
-        location.className = 'media-path';
-        location.title = path;
-        const restore = smallActionButton('Restore', 'unignore-item', { path });
-        restore.title = 'Re-add to tracked media and rescan';
-        restore.setAttribute('aria-label', 'Restore ' + name);
-        row.append(restore);
+        docNode(info, 'p', path).className = 'media-path';
+        const remove = smallActionButton('Remove from list', 'remove-ignore-viewer-item', { path });
+        remove.disabled = busy || draft;
+        remove.setAttribute('aria-label', 'Remove ' + name + ' from ignore list');
+        row.append(remove);
     }
 }
 
 async function ignoreItem(path) {
+    if (ignoreViewerDirty() || ignoredMedia.busy) {
+        showStatus(ignoredMedia.busy ? 'The ignore list is busy. Try again shortly.'
+            : 'Save or reload your changes in Ignored media first.', 'warning');
+        return false;
+    }
     const pendingToken = beginMediaItemPending(path, 'ignore');
+    ignoredMedia.busy = true;
+    if (mediaMode !== 'library') updateIgnoreEditor();
     try {
         await requestJson(`${API_BASE}/ignored`, {
             method: 'POST',
@@ -8971,7 +9091,6 @@ async function ignoreItem(path) {
             body: JSON.stringify({ path })
         });
         await loadMedia({ silent: true });
-        await loadIgnored();
         showStatus('Item ignored', 'success');
         return true;
     } catch (error) {
@@ -8979,43 +9098,10 @@ async function ignoreItem(path) {
         showStatus(error?.message || 'Failed to ignore item', 'error');
         return false;
     } finally {
+        if (mediaMode !== 'library') await readIgnoredPaths();
+        ignoredMedia.busy = false;
+        updateIgnoreEditor();
         finishMediaItemPending(pendingToken);
-    }
-}
-
-async function unignoreItem(path) {
-    const normalizedPath = normalizeSubtitlePathForCompare(path);
-    if (!normalizedPath || inFlightUnignorePaths.has(normalizedPath)) {
-        return true;
-    }
-
-    inFlightUnignorePaths.add(normalizedPath);
-    const ignoredIndex = Array.isArray(currentIgnoredFiles)
-        ? currentIgnoredFiles.findIndex((item) => normalizeSubtitlePathForCompare(item?.path) === normalizedPath)
-        : -1;
-    const ignoredItem = ignoredIndex >= 0 ? currentIgnoredFiles[ignoredIndex] : null;
-    if (ignoredIndex >= 0) currentIgnoredFiles.splice(ignoredIndex, 1);
-    renderIgnoredList(currentIgnoredFiles);
-    showStatus('Re-adding item and rescanning...', 'info');
-
-    try {
-        await requestJson(`${API_BASE}/ignored`, {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ path })
-        });
-        await loadMedia();
-        await loadIgnored();
-        showStatus('Item re-added to tracked media', 'success');
-    } catch (error) {
-        console.error('Unignore failed:', error);
-        if (ignoredItem && !currentIgnoredFiles.some((item) => normalizeSubtitlePathForCompare(item?.path) === normalizedPath)) {
-            currentIgnoredFiles.splice(Math.min(Math.max(ignoredIndex, 0), currentIgnoredFiles.length), 0, ignoredItem);
-        }
-        renderIgnoredList(currentIgnoredFiles);
-        showStatus(error?.message || 'Failed to re-add item', 'error');
-    } finally {
-        inFlightUnignorePaths.delete(normalizedPath);
     }
 }
 
@@ -11692,151 +11778,6 @@ function getRecencyLabel(timestamp) {
 
     const months = Math.floor(diffDays / 30);
     return `${months} month${months > 1 ? 's' : ''} ago`;
-}
-
-function openIgnoreViewer() {
-    const panel = document.getElementById('ignore-viewer-panel');
-    openModalOverlay(panel);
-    if (!ignoreViewerDirty()) reloadIgnoreViewer();
-}
-
-async function closeIgnoreViewer() {
-    const panel = document.getElementById('ignore-viewer-panel');
-    closeModalOverlay(panel);
-    const editor = document.getElementById('ignore-viewer-text');
-    if (!editor.disabled && ignoreViewerDirty()) {
-        const discard = await confirmAction('Discard changes?', {
-            body: 'Your edits to the ignored paths have not been saved.', confirmLabel: 'Discard'
-        });
-        if (discard) editor.value = editor.defaultValue;
-        else openModalOverlay(panel);
-    }
-}
-
-function parseIgnoreViewerLines(text) {
-    const lines = (text || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    const unique = [];
-    const seen = new Set();
-    for (const line of lines) {
-        const key = line.toLowerCase();
-        if (seen.has(key)) continue;
-        seen.add(key);
-        unique.push(line);
-    }
-    return unique;
-}
-
-function ignoreViewerDirty() {
-    const editor = document.getElementById('ignore-viewer-text');
-    return editor.value !== editor.defaultValue;
-}
-
-function renderIgnoreViewerItems(text) {
-    const dirty = ignoreViewerDirty();
-    document.querySelector('[data-action="save-ignore-viewer"]').disabled = !dirty;
-    document.querySelector('#ignore-viewer-panel details').hidden = dirty;
-    const container = document.getElementById('ignore-viewer-items');
-    if (!container || dirty) return;
-
-    const lines = parseIgnoreViewerLines(text);
-    if (lines.length === 0) {
-        container.className = 'media-list';
-        container.innerHTML = '<div class="media-item"><p class="text-secondary">No paths in viewer.</p></div>';
-        return;
-    }
-
-    container.className = 'media-list';
-    container.innerHTML = lines.map((path, pathIndex) => {
-        return `
-        <div class="media-item">
-            <div class="media-info"><p class="media-path" data-field="ignore-viewer-path"></p></div>
-            <div class="media-actions">
-                <button class="btn-icon" title="Remove from ignore list" data-action="remove-ignore-viewer-item" data-row-index="${pathIndex}">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-            </div>
-        </div>`;
-    }).join('');
-    container.querySelectorAll('[data-action="remove-ignore-viewer-item"][data-row-index]').forEach((element) => {
-        const path = lines[Number(element.dataset.rowIndex)] || '';
-        element.dataset.path = path;
-        const pathEl = element.closest('.media-item')?.querySelector('[data-field="ignore-viewer-path"]');
-        if (pathEl) pathEl.textContent = path;
-    });
-}
-
-function setIgnoreViewerBusy(busy) {
-    document.getElementById('ignore-viewer-text').disabled = busy;
-    document.querySelector('[data-action="reload-ignore-viewer"]').disabled = busy;
-    if (busy) {
-        document.querySelector('#ignore-viewer-panel details').hidden = true;
-        document.querySelector('[data-action="save-ignore-viewer"]').disabled = true;
-    }
-}
-
-async function reloadIgnoreViewer() {
-    const textarea = document.getElementById('ignore-viewer-text');
-    if (document.querySelector('[data-action="reload-ignore-viewer"]').disabled) return;
-    if (ignoreViewerDirty() && !await confirmAction('Reload ignored paths?', {
-        body: 'Discard your unsaved changes and reload the saved list?', confirmLabel: 'Reload'
-    })) return;
-    setIgnoreViewerBusy(true);
-    try {
-        const text = await requestJson(`${API_BASE}/ignored/view`, { cache: 'no-store', responseType: 'text' });
-        textarea.defaultValue = text;
-        textarea.value = text;
-        setIgnoreViewerBusy(false);
-        renderIgnoreViewerItems(text);
-    } catch (error) {
-        setIgnoreViewerBusy(false);
-        if (ignoreViewerDirty()) renderIgnoreViewerItems(textarea.value);
-        else textarea.disabled = true;
-        console.error('Failed to load ignore viewer:', error);
-        showStatus(error?.message || 'Failed to load ignore viewer', 'error');
-    }
-}
-
-async function saveIgnoreViewer() {
-    const textarea = document.getElementById('ignore-viewer-text');
-    const text = textarea.value || '';
-    setIgnoreViewerBusy(true);
-    try {
-        await requestJson(`${API_BASE}/ignored/view`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text })
-        });
-        textarea.defaultValue = text;
-        await loadMedia();
-        await loadIgnored();
-        showStatus('Ignore list saved', 'success');
-    } catch (error) {
-        console.error('Failed to save ignore viewer:', error);
-        showStatus(error?.message || 'Failed to save ignore list', 'error');
-    } finally {
-        setIgnoreViewerBusy(false);
-        renderIgnoreViewerItems(textarea.value);
-    }
-}
-
-async function removeIgnoreViewerItem(path) {
-    try {
-        await requestJson(`${API_BASE}/ignored/view/item`, {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ path })
-        });
-        await reloadIgnoreViewer();
-        await loadMedia();
-        await loadIgnored();
-        showStatus('Ignore entry removed', 'success');
-    } catch (error) {
-        console.error('Failed to remove ignore entry:', error);
-        showStatus(error?.message || 'Failed to remove ignore entry', 'error');
-    }
 }
 
 function formatBytes(bytes) {
