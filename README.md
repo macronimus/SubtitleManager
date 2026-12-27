@@ -106,15 +106,18 @@ Reopen the wizard from **Help → Setup wizard**. Existing installations keep
 their settings. **Skip setup** and **Cancel** leave your configuration unchanged.
 For read-only mounts, skip the wizard and add folders in **Settings → Library**.
 
-## Find settings and manage ignored videos
+## Find settings and manage exclusions
 
 - Use **Search settings** to find and edit options across tabs. Type `@modified`
   to see settings that differ from their defaults. Select **Unsaved changes**
   to review pending edits and jump to a specific field before saving.
-- In **Media Files**, set **View** to **Ignored media** to search and edit the
-  paths skipped during scans and downloads. To bring one video back, choose
-  **Remove individual**, find the video and select **Remove from list**.
-  SubtitleManager rescans it and leaves the file on disk.
+- In **Settings → Library → Exclusions**, add folders to skip them and their
+  subfolders. Save your settings and scan again. Under **Excluded files**, you
+  can exclude one video immediately or use **Edit paths in bulk**. After
+  saving bulk edits, scan again to find videos you removed from the list.
+- In **Media Files**, choose **Exclude this file** to skip a video during scans
+  and downloads. Set **View** to **Excluded files** and choose **Restore** to
+  rescan it. Folder exclusions still apply. Files stay on disk.
 
 ## Storage and permissions
 

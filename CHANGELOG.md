@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.15.1] - 2026-12-27
+
+### Fixed
+- An empty list of excluded files now shows **No excluded files**. You can add the first file or clear the last entry without seeing a load error.
+
+### Changed
+- **Settings → Library → Exclusions** shows separate counts and lists for folders and individual videos. You can search file paths, exclude or restore a single video, or choose **Edit paths in bulk**. Existing exclusions carry over.
+- **Media Files → View** now offers **Library** and **Excluded files**. Choose **Exclude this file** to skip a video, **Restore** to rescan it, or **Manage exclusions** to open Settings.
+- Unsaved bulk edits survive a trip to the Dashboard. Save or discard them before excluding or restoring individual files.
+- **Last scan by folder** distinguishes videos skipped by a folder rule from individually excluded files. Each excluded folder control now has an accessible label that includes its path.
+- Settings search still recognizes **Ignored media** and **Ignored items**. Help links directly to Exclusions.
+
 ## [1.15.0] - 2026-12-27
 
 ### Added

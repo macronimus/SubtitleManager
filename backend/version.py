@@ -1,6 +1,6 @@
 VERSION_MAJOR = 1
 VERSION_MINOR = 15
-VERSION_BUILD = 0
+VERSION_BUILD = 1
 
 def get_version_info():
     return {
