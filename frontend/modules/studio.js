@@ -77,6 +77,166 @@ export function coverageGaps(languages, providers, catalog) {
     return gaps;
 }
 
+// Most form IDs are the saved key with hyphens. Keep exceptions and compound
+// controls here so indicators use the same normalized comparison as Save.
+const settingIds = {
+    automation_download_max_items_per_run: 'automation-download-max-items',
+    download_item_timeout_seconds: 'download-item-timeout',
+    delay_between_downloads: 'automation-download-delay',
+    min_video_size_mb: 'min-video-size',
+    max_path_display_chars: 'max-path-display',
+    log_refresh_interval_seconds: 'log-refresh',
+    log_flush_interval_seconds: 'log-flush-interval',
+    subtitle_encoding: 'encoding',
+    enable_delete_feature: 'enable-delete'
+};
+const pathLists = {
+    scan_paths: ['path-list', 'Media folders', 'new-path'],
+    excluded_scan_paths: ['excluded-path-list', 'Excluded folders', 'new-excluded-path'],
+    copy_path_mappings: ['copy-path-mapping-list', 'Copy path mappings', 'new-copy-source-prefix']
+};
+const policyFields = {
+    min_score_percent: ['min', null], upgrade_until_score_percent: ['upgrade', null],
+    provider_strategy: ['strategy', null], provider_priority: ['priority', []],
+    hearing_impaired: ['hi', 'any'], allow_machine_translated: ['machine', true]
+};
+
+export function pendingFields({ saved, draft, keys = [], invalid = [] } = {}) {
+    const fields = new Map();
+    const compare = (id, before, after) => {
+        if (JSON.stringify(before) !== JSON.stringify(after)) fields.set(id, { before, after });
+    };
+    const token = value => value.replace(/[^a-z0-9_-]/g, '-');
+    for (const key of keys) {
+        const before = saved[key], after = draft[key];
+        if (key === 'subtitle_coverage') {
+            for (const name of Object.keys(after)) compare('coverage-' + name, before[name], after[name]);
+        } else if (key === 'language_policies') {
+            // An omitted language has all the global defaults.
+            for (const code of Object.keys({ ...before, ...after })) {
+                for (const [name, [suffix, fallback]] of Object.entries(policyFields)) {
+                    compare(code + '-' + suffix, before[code]?.[name] ?? fallback, after[code]?.[name] ?? fallback);
+                }
+            }
+        } else if (key === 'providers') {
+            const names = new Set([...before, ...after]);
+            for (const name of names) compare('provider-enabled-' + token(name), before.includes(name), after.includes(name));
+            if (names.size === before.length && names.size === after.length) {
+                fields.set('provider-catalog-list', { label: 'Provider order', before, after });
+            }
+        } else if (key === 'provider_credentials') {
+            // Only keep the provider and field names, never the entered credentials.
+            for (const [provider, credentials] of Object.entries(after)) {
+                for (const name of Object.keys(credentials)) {
+                    if (credentials[name] === before[provider]?.[name]) continue;
+                    fields.set('provider-cred-' + token(provider) + '-' + token(name),
+                        { label: provider + ' · ' + name.replaceAll('_', ' '), note: 'Credential updated' });
+                }
+            }
+        } else if (key === 'clear_provider_credentials') {
+            for (const provider of after) {
+                fields.set('provider-clear-' + token(provider), { label: provider + ' credentials', note: 'Clear on save' });
+            }
+        } else if (pathLists[key]) {
+            const [id, label, addId] = pathLists[key];
+            const original = new Set(before.map(item => JSON.stringify(item)));
+            const rows = after.flatMap((item, index) => original.has(JSON.stringify(item)) ? [] : [index]);
+            const index = rows[0];
+            const toggled = rows.length === 1 && before.length === after.length && before[index].enabled !== after[index].enabled;
+            const note = toggled ? 'Row ' + (index + 1) + ' · ' + (after[index].enabled ? 'Off → On' : 'On → Off')
+                : rows.length ? 'Edited ' + (rows.length === 1 ? 'row ' : 'rows ') + rows.map(i => i + 1).join(', ')
+                : before.length === after.length ? 'Order changed' : (before.length - after.length) + ' removed';
+            fields.set(id, { label, note, rows, addId, toggled });
+        } else {
+            fields.set(settingIds[key] || key.replaceAll('_', '-'), { before, after });
+        }
+    }
+    // A clamped numeric draft can equal the saved value while still being invalid.
+    for (const field of invalid) fields.set(field.id, { note: 'Check this value' });
+    return fields;
+}
+
+const titleText = el => el && [...el.childNodes].filter(n => n.nodeType === Node.TEXT_NODE)
+    .map(n => n.textContent).join(' ').trim();
+
+function changeLabel(label) {
+    return titleText(label) || label?.querySelector('span')?.textContent.trim();
+}
+
+function changeValue(field, value) {
+    if (typeof value === 'boolean') return value ? 'On' : 'Off';
+    if (Array.isArray(value)) return value.join(', ') || 'None';
+    if (field.options) return [...field.options].find(option => option.value === (value ?? ''))?.textContent || value;
+    return value == null ? 'Use global' : String(value) || 'Empty';
+}
+
+function initChangeReview(reveal, checks) {
+    const menu = byId('settings-changes');
+    const list = byId('settings-changes-list');
+    const markers = new Set();
+    function mark(node) {
+        node.dataset.unsaved = '';
+        markers.add(node);
+    }
+    menu.onkeydown = event => {
+        if (event.key !== 'Escape' || !menu.open) return;
+        menu.open = false;
+        menu.querySelector('summary').focus();
+    };
+    document.addEventListener('click', event => {
+        if (menu.open && !menu.contains(event.target)) menu.open = false;
+    });
+    menu.onfocusout = event => {
+        if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
+    };
+
+    return changes => {
+        for (const node of markers) delete node.dataset.unsaved;
+        markers.clear();
+        list.replaceChildren();
+        const pending = pendingFields(changes);
+        if (!pending.size) menu.open = false;
+        for (const [id, change] of pending) {
+            const field = byId(id);
+            if (!field) continue;
+            const card = field.closest('.studio-box');
+            const heading = card?.querySelector('h3');
+            const label = field.labels?.[0];
+            const name = change.label || changeLabel(label) || id;
+            const context = [heading?.querySelector('.studio-crumb')?.textContent.replace(' ›', ''), titleText(heading),
+                titleText(field.closest('details')?.querySelector('summary')),
+                changeLabel(field.closest('.automation-workflow')?.querySelector('label'))];
+            let target = field;
+            if (change.rows) {
+                const rows = field.querySelectorAll('.settings-path-row');
+                for (const index of change.rows) if (rows[index]) mark(rows[index]);
+                mark(field.closest('details')?.querySelector('summary') || heading || field);
+                target = rows[change.rows[0]]?.querySelector(change.toggled ? 'input[type=checkbox]' : 'input[type=text]') || byId(change.addId);
+            } else if (id === 'provider-catalog-list') {
+                mark(heading);
+                target = field.querySelector('.provider-item-checkbox');
+            } else {
+                mark(label || field);
+                if (id === 'languages') {
+                    for (const [code, check] of checks) {
+                        if (change.before.includes(code) !== change.after.includes(code)) mark(check.closest('label'));
+                    }
+                }
+            }
+            const button = add(list, 'button', 'studio-change');
+            button.type = 'button';
+            add(button, 'small', '', [...new Set(context.filter(text => text && text !== name))].join(' › '));
+            add(button, 'strong', '', name);
+            add(button, 'span', '', change.note || changeValue(field, change.before) + ' → ' + changeValue(field, change.after));
+            button.onclick = () => {
+                menu.open = false;
+                if (field.disabled && id === 'copy-subdir-subtitles-next-to-media') target = byId('detect-subdir-external-subtitles');
+                reveal(target);
+            };
+        }
+    };
+}
+
 // Search labels, configuration keys and static help. Never index entered values.
 const searchAliases = {
     'new-path': 'media folders scan paths add folder',
@@ -143,8 +303,6 @@ function highlightSearch(terms, labels) {
 function searchEntries(resets) {
     const changed = new Set(resets.filter(item => !item.button.hidden).map(item => item.field));
     const entries = [];
-    const title = el => el && [...el.childNodes].filter(n => n.nodeType === Node.TEXT_NODE)
-        .map(n => n.textContent).join(' ').trim();
     for (const tab of document.querySelectorAll('#settings-tab .settings-section:has(> .studio-layout)')) {
         const key = tab.id.slice('settings-panel-'.length);
         const section = tabs[key];
@@ -164,7 +322,7 @@ function searchEntries(resets) {
             const topic = rule || field.closest('fieldset')?.querySelector('legend');
             const summary = field.closest('details')?.querySelector('summary');
             const heading = box.querySelector('h3');
-            const card = title(heading);
+            const card = titleText(heading);
             const choices = field.id === 'languages' && box.querySelector('.settings-toggle-grid');
             const languages = choices ? 'ISO ' + [...choices.querySelectorAll('label')].map(el => el.textContent).join(' ') : '';
             const options = field.id && field.options ? [...field.options].map(o => o.textContent) : [];
@@ -173,7 +331,7 @@ function searchEntries(resets) {
                 key, field, row, choices, section, card, rule, modified: changed.has(field),
                 labels: [heading, summary, flow, topic, label, choices, field.tagName === 'BUTTON' && field].filter(Boolean),
                 name: [name, setting, ...options, languages].join(' '), alias: searchAliases[field.id],
-                context: [section, card, title(summary), flow?.textContent, topic?.textContent, label?.title].join(' '),
+                context: [section, card, titleText(summary), flow?.textContent, topic?.textContent, label?.title].join(' '),
                 options
             });
         }
@@ -552,6 +710,7 @@ export function mountStudioSettings({ nav, reveal, select, scan, ensureProviders
     }
 
     const search = addSearch(nav, resets, ensureProviders);
+    const showChanges = initChangeReview(reveal, checks);
     function update({ languages, providers, catalog, dirty, canScan }) {
         for (const { button, field, initial, checkbox } of resets) {
             button.hidden = (checkbox ? field.checked : field.value) === initial;
@@ -587,7 +746,7 @@ export function mountStudioSettings({ nav, reveal, select, scan, ensureProviders
                 ? 'Stop automatic upgrades at ' + sliders[1].input.value + '%.' : 'Automatic upgrades are off.');
         for (const { code, details, info } of policies) {
             const custom = !!details.querySelector('.studio-reset:not([hidden])');
-            details.toggleAttribute('data-studio-hidden', !languages.includes(code) && !details.querySelector(':invalid'));
+            details.toggleAttribute('data-studio-hidden', !languages.includes(code) && !details.querySelector(':invalid, [data-unsaved]'));
             info.textContent = (custom ? 'Custom' : 'Global') + ' · ' + (byId(code + '-min').value || minimum) + '% min';
         }
         fallback.hidden = policies.some(({ details }) => !details.hasAttribute('data-studio-hidden'));
@@ -606,5 +765,5 @@ export function mountStudioSettings({ nav, reveal, select, scan, ensureProviders
         search.render();
     }
 
-    return { tabs, update, setSetupMode, providerRow, groupProviders, clearSearch: search.clear };
+    return { tabs, update, showChanges, setSetupMode, providerRow, groupProviders, clearSearch: search.clear };
 }

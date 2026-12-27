@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { resolveObjectURL } from 'node:buffer';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { coverageGaps, matchSettings } from '../frontend/modules/studio.js';
+import { coverageGaps, matchSettings, pendingFields } from '../frontend/modules/studio.js';
 import { createSettingsFeatureState } from '../frontend/modules/settings.js';
 import { createVerificationPlayerState } from '../frontend/modules/verification-player.js';
 
@@ -297,7 +297,9 @@ function createHarness(options = {}) {
             initProviderSettingsBehavior,
             settingsSnapshot: getSettingsFormSnapshot,
             settingsSectionFor, initTheme, setTheme, toggleTheme, normalizeTheme, localStorage,
-            useStudio: enabled => { studioSettings = enabled ? { clearSearch() {} } : null; },
+            useStudio: (enabled, showChanges = () => {}) => {
+                studioSettings = enabled ? { clearSearch() {}, update() {}, setSetupMode() {}, showChanges } : null;
+            },
             getSubtitleCoverage,
             updateCoveragePreview,
             worklistReasonLabel,
@@ -649,6 +651,50 @@ assert.deepEqual(searchNames('score @modified'), []);
 assert.deepEqual(searchNames('[]'), []);
 assert.deepEqual(searchNames('unmatched'), []);
 assert.deepEqual(matchSettings(settingsIndex, '@modified SCAN.timeout').terms, ['scan', 'timeout']);
+
+// Returning to the factory default can still differ from the last saved value.
+const review = createHarness();
+const reviewSettings = { effective_path_mode: 'container', show_subtitle_rename_button: true };
+await openSettings(review, ({ body }) => {
+    if (body) Object.assign(reviewSettings, JSON.parse(body));
+    return structuredClone(reviewSettings);
+});
+let pending;
+review.useStudio(true, changes => { pending = pendingFields(changes); });
+function editRename(checked) {
+    review.getNode('show-subtitle-rename-button').checked = checked;
+    review.recomputeSettingsDirtyState();
+}
+editRename(false);
+assert.deepEqual([...pending], [['show-subtitle-rename-button', { before: true, after: false }]]);
+editRename(true);
+assert.equal(pending.size, 0, 'restoring the saved value clears the marker');
+editRename(false);
+await review.cancelSettingsChanges();
+assert.equal(pending.size, 0);
+assert.equal(review.getNode('show-subtitle-rename-button').checked, true);
+editRename(false);
+assert.equal(await review.saveSettings(), true);
+assert.equal(pending.size, 0);
+editRename(true);
+assert.deepEqual(pending.get('show-subtitle-rename-button'), { before: false, after: true });
+review.clearStatusBarHideTimer();
+
+const compound = pendingFields({
+    saved: { subtitle_coverage: { pgs: false, forced: false }, language_policies: {},
+        providers: ['demo'], provider_credentials: {}, clear_provider_credentials: [],
+        scan_paths: [{ path: '/demo', enabled: false }] },
+    draft: { subtitle_coverage: { pgs: true, forced: false }, language_policies: { en: { min_score_percent: 55 } },
+        providers: [], provider_credentials: { demo: { password: 'sample-secret' } }, clear_provider_credentials: ['demo'],
+        scan_paths: [{ path: '/demo', enabled: true }] },
+    keys: ['subtitle_coverage', 'language_policies', 'providers', 'provider_credentials', 'clear_provider_credentials', 'scan_paths'],
+    invalid: [{ id: 'scan-timeout-normal-seconds' }]
+});
+assert.deepEqual([...compound.keys()], ['coverage-pgs', 'en-min', 'provider-enabled-demo', 'provider-cred-demo-password',
+    'provider-clear-demo', 'path-list', 'scan-timeout-normal-seconds']);
+assert.deepEqual(compound.get('en-min'), { before: null, after: 55 });
+assert.deepEqual(compound.get('path-list').rows, [0]);
+assert.doesNotMatch(JSON.stringify([...compound]), /sample-secret/);
 
 const credentials = createHarness();
 assert.equal(credentials.settingsSectionFor('excluded_scan_paths'), 'paths');

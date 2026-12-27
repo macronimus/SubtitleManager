@@ -38,6 +38,62 @@
     margin-bottom: var(--studio-gap);
 }
 .studio-tools .settings-subtabs { margin: 0; border: 0; gap: 3px; }
+.settings-nav-actions { position: relative; }
+.settings-nav-actions:not(.dirty) .settings-changes { display: none; }
+.settings-changes summary { list-style: none; cursor: pointer; padding-block: 8px; }
+.settings-changes summary::-webkit-details-marker { display: none; }
+.settings-changes summary::after { content: ' ▾'; }
+.settings-changes[open] summary::after { content: ' ▴'; }
+.settings-changes summary:hover { text-decoration: underline; }
+.settings-changes-list {
+    position: absolute;
+    z-index: 80;
+    inset: calc(100% + 6px) auto auto 0;
+    width: min(390px, 100vw - 48px);
+    max-height: min(460px, 60vh);
+    overflow: auto;
+    padding: 5px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-md);
+}
+.studio-change {
+    display: grid;
+    width: 100%;
+    gap: 3px;
+    padding: 9px 10px;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+    text-align: left;
+    overflow-wrap: anywhere;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+.studio-change + .studio-change { border-top: 1px solid var(--border-color); }
+.studio-change:is(:hover, :focus-visible) { background: var(--bg-hover); }
+.studio-change small { color: var(--text-tertiary); font-size: 12px; }
+.studio-change span { color: var(--accent-warning); }
+
+/* Match the amber tab dots without moving the label or the adjacent controls. */
+.studio-box :is([data-unsaved], details:not([open]):has([data-unsaved]) > summary:not(:has([data-unsaved]))) {
+    position: relative;
+    color: var(--accent-warning);
+}
+.studio-box :is([data-unsaved], details:not([open]):has([data-unsaved]) > summary:not(:has([data-unsaved])))::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: -10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-warning);
+}
+.studio-box input[data-unsaved] { border-color: var(--accent-warning); }
 .studio-tools [role=tab] { position: relative; border-radius: 4px 4px 0 0; font-size: 14px; padding-inline: 14px; }
 .studio-tools [role=tab]::after { position: absolute; right: 3px; top: 6px; margin: 0; }
 .studio-search { position: relative; display: flex; align-items: center; gap: 5px; }

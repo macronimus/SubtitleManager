@@ -4912,7 +4912,8 @@ function renderProviderSettings() {
         const providerHint = unavailable
             ? `${providerToken} (${supportsLabel}) - unavailable in current runtime`
             : `${providerToken} (${supportsLabel})`;
-        const checkboxId = `provider-enabled-${providerToken.replace(/[^a-z0-9_-]/g, '-')}`;
+        const safeProvider = providerToken.replace(/[^a-z0-9_-]/g, '-');
+        const checkboxId = 'provider-enabled-' + safeProvider;
         const providerItem = document.createElement('div');
         providerItem.className = 'provider-item';
         providerItem.dataset.provider = providerToken;
@@ -5051,7 +5052,6 @@ function renderProviderSettings() {
             const credentials = document.createElement('div');
             credentials.className = 'provider-item-credentials';
             requires.forEach((fieldName) => {
-                const safeProvider = providerToken.replace(/[^a-z0-9_-]/g, '-');
                 const safeField = fieldName.replace(/[^a-z0-9_-]/g, '-');
                 const inputId = `provider-cred-${safeProvider}-${safeField}`;
                 const inputType = providerCredentialInputType(fieldName);
@@ -5094,6 +5094,7 @@ function renderProviderSettings() {
             });
             const clear = document.createElement('button');
             clear.type = 'button';
+            clear.id = 'provider-clear-' + safeProvider;
             clear.className = 'btn btn-secondary btn-sm provider-credential-clear';
             clear.dataset.providerCredentialClear = '1';
             clear.dataset.provider = providerToken;
@@ -6161,13 +6162,14 @@ function applySettingsToForm(settings) {
     loadScanSourceHealth();
 }
 
-function setSettingsDirtyState(isDirty, sections = new Set()) {
+function setSettingsDirtyState(isDirty, sections = new Set(), changes) {
     for (const [key, { button }] of settingsSections) {
         const dirty = sections.has(key);
         button.classList.toggle('dirty', dirty);
         button.setAttribute('aria-label', button.textContent + (dirty ? ', unsaved changes' : ''));
     }
     settingsDraftDirty = !!isDirty;
+    studioSettings?.showChanges(changes);
     updateSettingsActionState();
 }
 
@@ -6183,12 +6185,14 @@ function settingsPanelKey(field) {
 function recomputeSettingsDirtyState() {
     if (!settingsBaseline) return;
     const snapshot = getSettingsFormSnapshot(false);
-    const sections = new Set(changedSettingsKeys(snapshot).map(settingsSectionFor));
-    for (const field of document.querySelectorAll('#settings-tab .settings-section :invalid')) {
+    const keys = changedSettingsKeys(snapshot);
+    const sections = new Set(keys.map(settingsSectionFor));
+    const invalid = document.querySelectorAll('#settings-tab .settings-section :invalid');
+    for (const field of invalid) {
         sections.add(settingsPanelKey(field));
     }
     if (snapshot.subtitle_coverage) updateCoveragePreview(snapshot.subtitle_coverage);
-    setSettingsDirtyState(sections.size > 0, sections);
+    setSettingsDirtyState(sections.size > 0, sections, { saved: settingsBaseline, draft: snapshot, keys, invalid });
 }
 
 function updateSettingsActionState() {

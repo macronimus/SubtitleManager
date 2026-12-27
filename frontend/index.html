@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SubtitleManager - Automation Dashboard</title>
-    <link rel="stylesheet" href="styles.css?v=studio-10">
-    <link rel="stylesheet" href="studio.css?v=studio-10">
+    <link rel="stylesheet" href="styles.css?v=studio-11">
+    <link rel="stylesheet" href="studio.css?v=studio-11">
     <link rel="stylesheet" href="setup.css">
     <link rel="icon" sizes="16x16 32x32 48x48" href="favicon.ico">
     <link rel="icon" type="image/svg+xml" sizes="any" href="favicon.svg?v=4">
@@ -29,7 +29,10 @@
             </div>
             <div class="nav">
                 <div id="settings-nav-actions" class="settings-nav-actions hidden">
-                    <span id="settings-unsaved-indicator" class="settings-unsaved-indicator">Unsaved changes</span>
+                    <details id="settings-changes" class="settings-changes">
+                        <summary id="settings-unsaved-indicator" class="settings-unsaved-indicator" title="Review unsaved changes">Unsaved changes</summary>
+                        <div id="settings-changes-list" class="settings-changes-list"></div>
+                    </details>
                     <div class="settings-nav-buttons">
                         <button id="btn-settings-save-top" class="btn btn-settings-action" data-action="save-settings" disabled>Save</button>
                         <button id="btn-settings-cancel-top" class="btn btn-settings-action" data-action="cancel-settings" disabled>Cancel</button>
@@ -1892,9 +1895,9 @@
         </div>
     </div>
 
-    <script src="modules/health.js?v=studio-10"></script>
-    <script src="app.js?v=studio-10"></script>
-    <script type="module" src="modules/bootstrap.js?v=studio-10"></script>
+    <script src="modules/health.js?v=studio-11"></script>
+    <script src="app.js?v=studio-11"></script>
+    <script type="module" src="modules/bootstrap.js?v=studio-11"></script>
     <script type="module" src="modules/setup.js"></script>
 </body>
 
