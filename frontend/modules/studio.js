@@ -16,6 +16,7 @@ const icons = {
     clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
     pulse: 'M2 12h5l3-9 4 18 3-9 5 0',
     reset: 'M3 10a9 9 0 1 1 1 7M3 4v6h6',
+    filter: 'M3 5h18l-7 8v5l-4 2v-7z',
     search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6'
 };
 
@@ -76,59 +77,237 @@ export function coverageGaps(languages, providers, catalog) {
     return gaps;
 }
 
-function addSearch(nav, reveal) {
+// Search labels, configuration keys and static help. Never index entered values.
+const searchAliases = {
+    'new-path': 'media folders scan paths add folder',
+    'new-excluded-path': 'excluded scan paths exclude folders',
+    'new-copy-source-prefix': 'copy path mappings source target prefix',
+    languages: 'subtitle languages',
+    encoding: 'subtitle encoding',
+    'automation-download-delay': 'delay between downloads',
+    'automation-download-max-items': 'automation download max items per run',
+    'download-item-timeout': 'download item timeout seconds',
+    'automation-retire-min-age-days': 'Retirement rule',
+    'automation-retire-min-attempts': 'Retirement rule',
+    'enable-delete': 'enable delete feature',
+    'theme-select': 'appearance',
+    'log-refresh': 'log refresh interval seconds',
+    'log-flush-interval': 'log flush interval seconds'
+};
+
+function words(text) {
+    return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+}
+
+export function matchSettings(entries, query) {
+    const modified = /(?:^|\s)@modified(?=\s|$)/i.test(query);
+    const terms = words(query.replace(/(?:^|\s)@modified(?=\s|$)/gi, ' '));
+    if (!terms.length && !modified) return { modified, terms, hits: [] };
+    const phrase = [...terms].sort().join(' ');
+    const exact = [], direct = [], related = [];
+    const matches = tokens => terms.every(term => tokens.some(token => token.includes(term)));
+    for (const entry of entries) {
+        if (modified && !entry.modified) continue;
+        const keys = words(entry.name + ' ' + (entry.alias || ''));
+        const category = [entry.alias, entry.section, entry.card].some(text => text && words(text).sort().join(' ') === phrase);
+        if (phrase && category) exact.push(entry);
+        else if (matches(keys)) direct.push(entry);
+        else if (matches(keys.concat(words(entry.context)))) related.push(entry);
+    }
+    // A heading like "Performance and timeouts" shouldn't outrank actual timeout fields.
+    return { modified, terms, hits: exact.length ? exact : direct.length ? direct : related };
+}
+
+// Paint text ranges without rewriting the controls, labels or their event listeners.
+function highlightSearch(terms, labels) {
+    if (!window.CSS?.highlights || !window.Highlight) return;
+    CSS.highlights.delete('studio-match');
+    if (!terms.length || !labels.size) return;
+    // words() only returns letters and digits. Match longer overlapping terms first.
+    const pattern = new RegExp([...terms].sort((a, b) => b.length - a.length).join('|'), 'giu');
+    const highlight = new Highlight();
+    for (const label of labels) {
+        const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            for (const match of node.data.matchAll(pattern)) {
+                const range = new Range();
+                range.setStart(node, match.index);
+                range.setEnd(node, match.index + match[0].length);
+                highlight.add(range);
+            }
+        }
+    }
+    CSS.highlights.set('studio-match', highlight);
+}
+
+function searchEntries(resets) {
+    const changed = new Set(resets.filter(item => !item.button.hidden).map(item => item.field));
+    const entries = [];
+    const title = el => el && [...el.childNodes].filter(n => n.nodeType === Node.TEXT_NODE)
+        .map(n => n.textContent).join(' ').trim();
+    for (const tab of document.querySelectorAll('#settings-tab .settings-section:has(> .studio-layout)')) {
+        const key = tab.id.slice('settings-panel-'.length);
+        const section = tabs[key];
+        const fields = tab.querySelectorAll('.studio-box :is(input[id], select, textarea, #load-subtitle-backups, #preview-next-run, [data-action="review-ignored"])');
+        for (const field of fields) {
+            if (field.closest('[data-studio-hidden], .hidden, #path-list, #excluded-path-list, #copy-path-mapping-list, .statistics-filters, .provider-item-credentials') ||
+                field.dataset.providerCredential || field.disabled || field.type === 'password' || field.type === 'range' ||
+                field.id === 'new-copy-target-prefix') continue;
+            const box = field.closest('.studio-box');
+            const row = field.closest('.provider-item, .studio-check, .input-group, .automation-rule-requirement, .settings-excluded-paths-block, .settings-copy-mappings-block, #subtitle-backups, .studio-test')
+                || field.closest('.settings-path-add-row')
+                || field.closest('label') || field.parentElement;
+            const label = field.labels?.[0];
+            const name = label?.textContent || field.getAttribute('aria-label') || (field.tagName === 'BUTTON' ? field.textContent : '');
+            const flow = field.closest('.automation-workflow')?.querySelector('label');
+            const rule = field.closest('div.automation-rule-panel')?.querySelector('.automation-rule-title');
+            const topic = rule || field.closest('fieldset')?.querySelector('legend');
+            const summary = field.closest('details')?.querySelector('summary');
+            const heading = box.querySelector('h3');
+            const card = title(heading);
+            const choices = field.id === 'languages' && box.querySelector('.settings-toggle-grid');
+            const languages = choices ? 'ISO ' + [...choices.querySelectorAll('label')].map(el => el.textContent).join(' ') : '';
+            const options = field.id && field.options ? [...field.options].map(o => o.textContent) : [];
+            const setting = row.dataset.provider ? 'provider ' + row.dataset.provider : field.id;
+            entries.push({
+                key, field, row, choices, section, card, rule, modified: changed.has(field),
+                labels: [heading, summary, flow, topic, label, choices, field.tagName === 'BUTTON' && field].filter(Boolean),
+                name: [name, setting, ...options, languages].join(' '), alias: searchAliases[field.id],
+                context: [section, card, title(summary), flow?.textContent, topic?.textContent, label?.title].join(' '),
+                options
+            });
+        }
+    }
+    return entries;
+}
+
+function addSearch(nav, resets, ensureProviders) {
     const tools = document.createElement('div');
     tools.className = 'studio-tools';
     nav.before(tools);
     tools.append(nav);
-    const label = add(tools, 'label', 'studio-search');
-    icon(label, 'search');
-    const input = add(label, 'input', '');
+    const page = tools.parentElement;
+    const scopes = add(tools, 'div', 'settings-subtabs studio-scopes');
+    scopes.setAttribute('role', 'group');
+    scopes.setAttribute('aria-label', 'Filter search results by section');
+    scopes.hidden = true;
+    const search = add(tools, 'div', 'studio-search');
+    icon(search, 'search');
+    const input = add(search, 'input', '');
     input.type = 'search';
     input.id = 'studio-search';
+    input.maxLength = 200;
     input.placeholder = 'Search settings';
     input.setAttribute('aria-label', input.placeholder);
-    const results = document.createElement('div');
-    results.className = 'studio-results card';
-    results.hidden = true;
-    tools.after(results);
-    const clear = () => {
+    input.autocomplete = 'off';
+    const modifier = add(search, 'button', 'studio-filter');
+    icon(modifier, 'filter');
+    modifier.title = 'Show settings changed from their defaults (@modified)';
+    modifier.setAttribute('aria-label', modifier.title);
+    modifier.setAttribute('aria-pressed', 'false');
+    const status = document.createElement('p');
+    status.className = 'sr-only';
+    status.setAttribute('role', 'status');
+    tools.after(status);
+    const buttons = new Map();
+    let scope = 'all';
+    let first;
+    const opened = new Set();
+    for (const [key, name] of Object.entries({ all: 'All', ...tabs })) {
+        const button = add(scopes, 'button', '', name);
+        button.onclick = () => { scope = key; render(); };
+        buttons.set(key, button);
+    }
+
+    function clear() {
         input.value = '';
-        results.hidden = true;
-        results.replaceChildren();
-    };
-    input.oninput = () => {
-        const query = input.value.trim().toLowerCase();
-        if (!query) return clear();
-        results.hidden = false;
-        results.replaceChildren();
-        for (const [key, name] of Object.entries(tabs)) {
-            const fields = panel(key).querySelectorAll('input[id],select[id],textarea[id],#load-subtitle-backups,#preview-next-run');
-            for (const field of fields) {
-                if (field.closest('[data-studio-hidden], #path-list, #excluded-path-list, #copy-path-mapping-list') ||
-                    field.dataset.providerCredential || field.disabled || field.type === 'password') continue;
-                const text = (field.labels?.[0]?.textContent || field.placeholder || field.textContent).trim();
-                const heading = field.closest('details')?.querySelector('summary') ||
-                    field.closest('.studio-box')?.querySelector('h3');
-                const context = heading ? [...heading.childNodes].filter(node => node.nodeType === Node.TEXT_NODE)
-                    .map(node => node.textContent).join('').trim() : '';
-                const words = [name, context, text, field.id.replaceAll('-', ' ')].join(' ').toLowerCase();
-                if (!text || !words.includes(query)) continue;
-                const result = add(results, 'button', 'studio-hit', text);
-                add(result, 'small', '', name + (context ? ' › ' + context : ''));
-                result.onclick = () => reveal(field);
+        render();
+    }
+
+    function render() {
+        const query = input.value.trim();
+        if (!query && scopes.hidden) return;
+        for (const note of page.querySelectorAll('.studio-match-note')) note.remove();
+        if (query) ensureProviders();
+        const { modified, terms, hits } = matchSettings(query ? searchEntries(resets) : [], query);
+        const counts = { all: hits.length };
+        for (const hit of hits) counts[hit.key] = (counts[hit.key] || 0) + 1;
+        if (!counts[scope]) scope = 'all';
+        nav.hidden = !!query;
+        scopes.hidden = !query;
+        modifier.setAttribute('aria-pressed', String(modified));
+        page.classList.toggle('studio-searching', !!query);
+        for (const [key, button] of buttons) {
+            button.hidden = key !== 'all' && !counts[key];
+            button.textContent = (tabs[key] || 'All') + ' (' + (counts[key] || 0) + ')';
+            button.setAttribute('aria-pressed', String(key === scope));
+        }
+        for (const key of Object.keys(tabs)) {
+            panel(key).hidden = query ? !counts[key] || (scope !== 'all' && scope !== key)
+                : byId('settings-nav-' + key).getAttribute('aria-selected') !== 'true';
+        }
+
+        // Keep the original controls, listeners and draft in their native panels.
+        for (const node of page.querySelectorAll('[data-search-part]')) node.removeAttribute('data-search-part');
+        first = null;
+        const labels = new Set();
+        const mentions = text => text && terms.some(term => text.toLowerCase().includes(term));
+        for (const hit of hits) {
+            const { key, field, row, choices } = hit;
+            if (panel(key).hidden) continue;
+            first ||= field;
+            for (const label of hit.labels) labels.add(label);
+            // Explain a hit like "backup" on the setting labelled "Log File Count".
+            const label = field.labels?.[0];
+            if (terms.length && label && !hit.labels.some(node => mentions(node.textContent))) {
+                const reason = [field.id.replaceAll('-', '_'), hit.alias, ...hit.options, label.title].find(mentions);
+                if (reason) add(hit.rule || label, 'small', 'studio-match-note', reason);
+            }
+            if (choices) choices.dataset.searchPart = 'result';
+            row.dataset.searchPart = 'result';
+            for (let node = row.parentElement; node && node !== panel(key); node = node.parentElement) {
+                if (node.dataset.searchPart) break;
+                node.dataset.searchPart = 'group';
+                if (node.tagName === 'DETAILS' && !node.open) {
+                    node.open = true;
+                    opened.add(node);
+                }
             }
         }
-        if (!results.childElementCount) add(results, 'p', 'text-secondary', 'No matching settings.');
+        for (const details of opened) {
+            if (details.dataset.searchPart) continue;
+            details.open = false;
+            opened.delete(details);
+        }
+        highlightSearch(terms, labels);
+        const empty = query && !hits.length;
+        status.className = empty ? 'studio-empty card text-secondary' : 'sr-only';
+        status.textContent = !query ? '' : empty ? 'No matching settings. Try fewer words or clear the search.'
+            : counts[scope] + (counts[scope] === 1 ? ' matching setting' : ' matching settings');
+    }
+    modifier.onclick = () => {
+        input.value = modifier.getAttribute('aria-pressed') === 'true'
+            ? input.value.replace(/(?:^|\s)@modified(?=\s|$)/gi, '').trim() : '@modified ' + input.value;
+        input.focus();
+        scope = 'all';
+        render();
     };
+    input.oninput = () => { scope = 'all'; render(); };
     input.onkeydown = event => {
-        if (event.key === 'Escape') clear();
-        if (event.key === 'Enter') results.querySelector('button')?.click();
+        if (event.isComposing || !first || !['Enter', 'ArrowDown'].includes(event.key)) return;
+        event.preventDefault();
+        first.focus();
     };
-    return clear;
+    page.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || scopes.hidden) return;
+        event.preventDefault();
+        clear();
+        input.focus();
+    });
+    return { clear, render };
 }
 
-export function mountStudioSettings({ nav, reveal, select, scan }) {
+export function mountStudioSettings({ nav, reveal, select, scan, ensureProviders }) {
     function columns(key) {
         const layout = add(panel(key), 'div', 'studio-layout');
         return [add(layout, 'div', 'studio-column'), add(layout, 'div', 'studio-column')];
@@ -136,6 +315,8 @@ export function mountStudioSettings({ nav, reveal, select, scan }) {
     function card(column, symbol, title, ...nodes) {
         const box = add(column, 'section', 'studio-box card');
         const heading = add(box, 'h3', '', title);
+        const key = column.closest('.settings-section').id.slice('settings-panel-'.length);
+        heading.prepend(add(heading, 'span', 'studio-crumb', tabs[key] + ' ›'));
         icon(heading, symbol);
         box.append(...nodes);
         return box;
@@ -335,7 +516,6 @@ export function mountStudioSettings({ nav, reveal, select, scan }) {
         'Map a Docker path like /media/movies to Z:\\Movies so you can paste copied folder paths into File Explorer. Only the clipboard path changes.');
     card(logging, 'file', 'Logging', ...body('logging').children);
 
-    const clearSearch = addSearch(nav, reveal);
     const resets = [];
     // Only static settings have markup defaults. Exclude credentials, transient
     // editors and provider filters, which have separate reset semantics.
@@ -371,6 +551,7 @@ export function mountStudioSettings({ nav, reveal, select, scan }) {
         resets.push({ button, field, initial, checkbox });
     }
 
+    const search = addSearch(nav, resets, ensureProviders);
     function update({ languages, providers, catalog, dirty, canScan }) {
         for (const { button, field, initial, checkbox } of resets) {
             button.hidden = (checkbox ? field.checked : field.value) === initial;
@@ -422,7 +603,8 @@ export function mountStudioSettings({ nav, reveal, select, scan }) {
             add(line, 'span', covered ? 'text-success' : 'text-secondary', covered ? '✓ Covered' : 'Keep looking');
         }
         if (!counts('external_text')) add(examples, 'p', 'studio-warning', 'Automatic downloads and subfolder copies are paused.');
+        search.render();
     }
 
-    return { tabs, update, setSetupMode, providerRow, groupProviders, clearSearch };
+    return { tabs, update, setSetupMode, providerRow, groupProviders, clearSearch: search.clear };
 }

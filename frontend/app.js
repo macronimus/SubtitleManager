@@ -5134,7 +5134,8 @@ function initProviderStatistics() {
 }
 
 async function loadProviderStatistics() {
-    if (!providersVisible()) return;
+    // Search opens the settings disclosure, but leaves its statistics table hidden.
+    if (!providersVisible() || document.getElementById('provider-statistics').hasAttribute('data-search-part')) return;
     const request = ++statisticsRequest;
     const language = document.getElementById('statistics-language');
     const status = document.getElementById('statistics-status');
@@ -5836,6 +5837,12 @@ function initSettingsSections() {
     }
     studioSettings = window.subtitleManagerFeatureFactories.mountStudioSettings({
         nav, reveal: revealSettingsField, select: selectSettingsSection,
+        ensureProviders: () => {
+            // Search the existing catalog even before the Providers tab is opened.
+            if (providerCatalogReady && !document.querySelector('#provider-catalog-list .provider-item')) {
+                renderProviderSettings();
+            }
+        },
         scan: async () => {
             if (settingsDraftDirty && !await saveSettings()) return;
             await scanMedia();

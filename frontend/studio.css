@@ -40,9 +40,10 @@
 .studio-tools .settings-subtabs { margin: 0; border: 0; gap: 3px; }
 .studio-tools [role=tab] { position: relative; border-radius: 4px 4px 0 0; font-size: 14px; padding-inline: 14px; }
 .studio-tools [role=tab]::after { position: absolute; right: 3px; top: 6px; margin: 0; }
-.studio-search { position: relative; display: flex; align-items: center; }
+.studio-search { position: relative; display: flex; align-items: center; gap: 5px; }
 .studio-search input {
     width: 224px;
+    min-width: 0;
     height: 34px;
     padding: 6px 10px 6px 34px;
     border: 1px solid var(--border-color);
@@ -63,9 +64,73 @@
     flex-shrink: 0;
     color: var(--accent-info);
 }
-.studio-search svg { position: absolute; left: 10px; color: var(--text-tertiary); }
-.studio-results { margin-bottom: var(--studio-gap); max-height: 45vh; overflow-y: auto; }
-.studio-hit, .studio-reset, .studio-link {
+.studio-search > svg { position: absolute; left: 10px; color: var(--text-tertiary); pointer-events: none; }
+.studio-filter {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+    cursor: pointer;
+}
+.studio-filter svg { color: var(--text-secondary); }
+.studio-filter:hover, .studio-filter[aria-pressed=true] { background: var(--bg-hover); }
+.studio-filter[aria-pressed=true] { border-color: var(--accent-info); }
+.studio-filter[aria-pressed=true] svg { color: var(--accent-info); }
+.studio-scopes button { border-radius: 4px 4px 0 0; font-size: 13px; }
+.studio-scopes button::after { display: none; }
+.studio-scopes button[aria-pressed=true] {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+    border-bottom-color: var(--accent-info);
+}
+.studio-empty { text-align: center; padding: 28px 14px; }
+.studio-tools + .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Filter the existing cards, keeping their controls inside the original settings panels. */
+#settings-tab .studio-searching .settings-layout-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--studio-gap);
+    align-items: start;
+}
+#settings-tab .studio-searching .settings-section:not([hidden]),
+#settings-tab .studio-searching :is(.studio-layout, .studio-column)[data-search-part] {
+    display: contents;
+}
+#settings-tab [data-search-part=group] > :not([data-search-part], h3, summary, legend,
+    .automation-rule-title, .automation-rule-output, .automation-workflow > .studio-check) {
+    /* Some controls declare their own display mode with an ID selector. */
+    display: none !important;
+}
+.studio-match-note {
+    display: block;
+    color: var(--text-tertiary);
+    font-size: 12px;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+.studio-box .settings-toggle-row:has(.studio-match-note) { flex-wrap: wrap; }
+.settings-toggle-row .studio-match-note { flex-basis: 100%; padding-inline-start: 23px; }
+.studio-searching #provider-catalog-list > details[data-search-part] > summary { display: none; }
+.studio-crumb { display: none; }
+.studio-box[data-search-part] .studio-crumb {
+    display: inline;
+    font-weight: 500;
+    color: var(--accent-info);
+}
+::highlight(studio-match) {
+    background-color: color-mix(in srgb, var(--accent-warning) 32%, transparent);
+    color: var(--text-primary);
+}
+.studio-searching .studio-box :is(details, .automation-workflow):first-of-type { border-top: 0; padding-top: 0; }
+.studio-searching .studio-box [data-search-part=result]:focus-within {
+    box-shadow: -2px 0 var(--accent-info);
+}
+.studio-reset, .studio-link {
     color: var(--accent-info);
     cursor: pointer;
     background: transparent;
@@ -73,15 +138,13 @@
     font: inherit;
     font-size: 12px;
 }
-.studio-hit, .studio-example div, .studio-check {
+.studio-example div, .studio-check {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 6px;
 }
-.studio-hit { padding: 8px; color: var(--text-primary); font-size: 13px; text-align: left; }
-.studio-hit small { color: var(--text-secondary); text-align: right; }
-.studio-hit:hover, .studio-reset:hover, .studio-link:hover { background: var(--bg-hover); }
+.studio-reset:hover, .studio-link:hover { background: var(--bg-hover); }
 .studio-reset { padding: 4px; display: inline-flex; vertical-align: middle; }
 .studio-reset svg { width: 15px; height: 15px; }
 .studio-layout, .studio-pair {
@@ -417,22 +480,24 @@
     min-width: 0;
     overflow-wrap: anywhere;
 }
-@container (max-width: 850px) {
+@container (max-width: 940px) {
     .studio-tools { flex-direction: column-reverse; align-items: stretch; }
     .studio-tools .settings-subtabs { display: grid; grid-template-columns: repeat(3, 1fr); }
     .studio-search input { width: 100%; }
+    #settings-tab .studio-searching .settings-layout-grid { grid-template-columns: 1fr; }
+}
+@container (max-width: 850px) {
     .studio-layout { grid-template-columns: 1fr; }
 }
 @container (max-width: 510px) {
     .studio-box .folder-access { order: 2; flex: 1 0 100%; max-width: 100%; justify-content: flex-end; }
-    .studio-tools [role=tab] { padding-inline: 3px; font-size: 12px; }
+    .studio-tools .settings-subtabs button { padding-inline: 3px; font-size: 12px; }
+    .studio-tools .studio-scopes:has(:nth-child(4 of button:not([hidden]))) { grid-template-columns: repeat(2, 1fr); }
     .studio-box.card { padding: 12px; }
     .studio-box .studio-pair, .studio-box .card-grid, .studio-box .settings-toggle-grid,
     .studio-box .automation-metric-grid, .studio-box .automation-workflows { grid-template-columns: 1fr; }
     .studio-box .flex { flex-wrap: wrap; }
     .studio-box .automation-rule-grid { grid-template-columns: 1fr; }
-    .studio-hit { align-items: start; flex-direction: column; }
-    .studio-hit small { text-align: left; }
 }
 @media (max-width: 850px) {
     [data-theme^="studio-"] .header { flex-wrap: wrap; gap: 8px; }

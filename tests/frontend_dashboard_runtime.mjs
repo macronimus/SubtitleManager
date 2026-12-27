@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { resolveObjectURL } from 'node:buffer';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { coverageGaps } from '../frontend/modules/studio.js';
+import { coverageGaps, matchSettings } from '../frontend/modules/studio.js';
 import { createSettingsFeatureState } from '../frontend/modules/settings.js';
 import { createVerificationPlayerState } from '../frontend/modules/verification-player.js';
 
@@ -626,6 +626,29 @@ const catalog = {
 assert.deepEqual(coverageGaps(['en'], [], null), []);
 assert.deepEqual(coverageGaps(['en', 'sl'], ['tv', 'offline'], catalog), ['EN movies', 'SL movies', 'SL episodes']);
 assert.deepEqual(coverageGaps(['en', 'sl'], ['tv', 'unknown'], catalog), []);
+
+const settingsIndex = [
+    { name: 'Scan Batch Size', context: 'Scanning Performance and timeouts', section: 'Library' },
+    { name: 'Normal Scan Timeout', context: 'Scanning', section: 'Library', modified: true },
+    { name: 'Scan Stall Timeout', context: 'Scanning', section: 'Library' },
+    { name: 'Download Min Score (%) download-min-score-percent', context: 'Subtitles', card: 'Download quality' },
+    { name: 'Preferred languages', alias: 'subtitle languages', context: 'Library', section: 'Library' },
+    { name: 'Show subtitle rename action for normalized languages', context: 'Subtitles' }
+];
+const searchNames = query => matchSettings(settingsIndex, query).hits.map(entry => entry.name);
+assert.deepEqual(searchNames('timeout SCAN'), ['Normal Scan Timeout', 'Scan Stall Timeout']);
+assert.deepEqual(searchNames('scan timeout'), searchNames('timeout SCAN'));
+assert.deepEqual(searchNames('download_min_score_percent'), [settingsIndex[3].name]);
+assert.deepEqual(searchNames('subtitle languages'), ['Preferred languages']);
+assert.deepEqual(searchNames('languages subtitle'), ['Preferred languages']);
+assert.deepEqual(searchNames('Library'), ['Scan Batch Size', 'Normal Scan Timeout', 'Scan Stall Timeout', 'Preferred languages']);
+assert.deepEqual(searchNames('performance'), ['Scan Batch Size']);
+assert.deepEqual(searchNames('@modified'), ['Normal Scan Timeout']);
+assert.deepEqual(searchNames('scan @MODIFIED timeout'), ['Normal Scan Timeout']);
+assert.deepEqual(searchNames('score @modified'), []);
+assert.deepEqual(searchNames('[]'), []);
+assert.deepEqual(searchNames('unmatched'), []);
+assert.deepEqual(matchSettings(settingsIndex, '@modified SCAN.timeout').terms, ['scan', 'timeout']);
 
 const credentials = createHarness();
 assert.equal(credentials.settingsSectionFor('excluded_scan_paths'), 'paths');
