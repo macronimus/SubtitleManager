@@ -38,7 +38,7 @@ class FrontendStage2Contracts(unittest.TestCase):
         self.assertEqual(["studio-dark", "studio-light"], menu)
 
     def test_dashboard_pagination_follows_results(self) -> None:
-        for name, results in (("media", "media-list"), ("health", "health-rows"),
+        for name, results in (("media", "media-list"), ("ignored", "ignored-list"), ("health", "health-rows"),
                               ("worklist", "worklist-tbody"), ("downloaded-inventory", "downloaded-inventory-tbody")):
             with self.subTest(section=name):
                 section = self.html.split(f'id="{name}-section"', 1)[1].split('class="card mt-lg', 1)[0]

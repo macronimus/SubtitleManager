@@ -1674,7 +1674,42 @@ textarea:focus {
     flex: 1;
 }
 
+#ignored-content .filter-bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
+#ignored-content .filter-group {
+    min-width: 0;
+}
+
+#ignored-query {
+    min-width: 0;
+}
+
+#ignored-list .media-item,
+#ignore-viewer-items .media-item {
+    gap: var(--spacing-md);
+}
+
+#ignored-list .media-info,
+#ignore-viewer-items .media-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#ignore-viewer-panel .modal {
+    max-height: 90dvh;
+    overflow-y: auto;
+}
+
+#ignore-viewer-items {
+    max-height: 32dvh;
+    overflow-y: auto;
+}
+
 .ignore-viewer-textarea {
+    white-space: pre;
     width: 100%;
     min-height: 180px;
     resize: vertical;
@@ -4164,6 +4199,30 @@ textarea:focus {
 
     .worklist-heading-badges {
         justify-content: flex-start;
+    }
+
+    #ignored-content .filter-bar {
+        padding: var(--spacing-sm);
+        gap: var(--spacing-sm);
+    }
+
+    #ignored-content .filter-group {
+        flex: 1 1 100%;
+        justify-content: flex-end;
+    }
+
+    #ignored-query {
+        flex: 1;
+    }
+
+    #ignored-list .media-item {
+        align-items: flex-start;
+    }
+
+    #ignored-section .btn,
+    #ignored-query,
+    #ignore-viewer-panel button {
+        min-height: 44px;
     }
 
     #worklist-content .filter-bar {

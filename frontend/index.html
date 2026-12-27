@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SubtitleManager - Automation Dashboard</title>
-    <link rel="stylesheet" href="styles.css?v=studio-5">
-    <link rel="stylesheet" href="studio.css?v=studio-5">
+    <link rel="stylesheet" href="styles.css?v=studio-6">
+    <link rel="stylesheet" href="studio.css?v=studio-6">
     <link rel="stylesheet" href="setup.css">
     <link rel="icon" sizes="16x16 32x32 48x48" href="favicon.ico">
     <link rel="icon" type="image/svg+xml" sizes="any" href="favicon.svg?v=4">
@@ -424,15 +424,38 @@
                         </svg>
                         <h3>Ignored Items</h3>
                     </div>
-                    <div>
-                        <button class="btn btn-secondary btn-sm" data-action="open-ignore-viewer">Open Ignore Viewer</button>
-                    </div>
+                    <span id="ignored-count" class="badge badge-info hidden" title="Ignored videos found on disk." aria-live="polite"></span>
                 </div>
-                <div id="ignored-content" class="collapsible-content mt-md">
+                <div id="ignored-content" class="collapsible-content">
+                    <div class="filter-bar mt-md">
+                        <div class="filter-group filter-query-group">
+                            <label for="ignored-query" class="small text-secondary">Search:</label>
+                            <input id="ignored-query" type="search" class="filter-query-input" placeholder="Media name or path" data-action="ignored-search">
+                            <button id="ignored-clear" class="btn btn-secondary btn-sm" data-action="clear-ignored-search" disabled>Clear</button>
+                        </div>
+                        <div class="filter-group">
+                            <button class="btn btn-secondary btn-sm" data-action="refresh-ignored">Refresh</button>
+                            <button class="btn btn-secondary btn-sm" data-action="open-ignore-viewer" aria-haspopup="dialog">Edit ignored paths</button>
+                        </div>
+                    </div>
                     <div id="ignored-list" class="ignored-list">
                         <div class="media-item">
                             <p class="text-secondary">Loading ignored items…</p>
                         </div>
+                    </div>
+                </div>
+                <div class="dashboard-pagination">
+                    <p id="ignored-page-info" class="text-secondary small mb-0" aria-live="polite"></p>
+                    <div class="dashboard-pagination-controls">
+                        <label for="ignored-page-size" class="small text-secondary">Per page</label>
+                        <select id="ignored-page-size" class="form-select form-select-sm" data-action="ignored-page-size">
+                            <option value="25">25</option>
+                            <option value="50" selected>50</option>
+                            <option value="100">100</option>
+                            <option value="200">200</option>
+                        </select>
+                        <button id="ignored-prev" class="btn btn-secondary btn-sm" data-action="ignored-page" data-direction="-1" disabled>Prev</button>
+                        <button id="ignored-next" class="btn btn-secondary btn-sm" data-action="ignored-page" data-direction="1" disabled>Next</button>
                     </div>
                 </div>
             </div>
@@ -729,23 +752,6 @@
                         <button id="btn-downloaded-inventory-next" class="btn btn-secondary btn-sm" data-action="downloaded-inventory-page" data-direction="1" disabled>Next</button>
                     </div>
                 </div>
-            </div>
-
-            <div id="ignore-viewer-panel" class="card mt-lg hidden">
-                <div class="flex align-center justify-between">
-                    <h3>Ignore Viewer</h3>
-                    <button class="btn btn-secondary btn-sm" data-action="close-ignore-viewer">Close</button>
-                </div>
-                <p class="text-secondary mb-md">One path per line. This view is plain text and editable.</p>
-                <div class="input-group">
-                    <textarea id="ignore-viewer-text" class="ignore-viewer-textarea" spellcheck="false" data-action="render-ignore-viewer-items"></textarea>
-                </div>
-                <div class="flex gap-sm mb-md">
-                    <button class="btn btn-primary btn-sm" data-action="save-ignore-viewer">Save</button>
-                    <button class="btn btn-secondary btn-sm" data-action="reload-ignore-viewer">Reload</button>
-                </div>
-                <h3>Items</h3>
-                <div id="ignore-viewer-items" class="ignored-list mt-md"></div>
             </div>
         </div>
 
@@ -1483,11 +1489,11 @@
                         </h3>
                         <details>
                             <summary>What happens when I ignore a video?</summary>
-                            <p>SubtitleManager removes the video from <strong>Media Files</strong> and skips its path during future scans and downloads. The video and subtitles remain on disk. Use <strong>Open Ignore Viewer</strong> to review the saved paths.</p>
+                            <p>SubtitleManager removes the video from <strong>Media Files</strong> and skips its path during future scans and downloads. The video and subtitles remain on disk. Use <strong>Edit ignored paths</strong> to update the full list, including paths to files that have moved or disappeared.</p>
                         </details>
                         <details>
                             <summary>How do I bring an ignored video back?</summary>
-                            <p>Find the video in <strong>Ignored Items</strong> and choose <strong>Re-add to tracked media</strong>. SubtitleManager removes the path from the ignore list and rescans the file. If it’s still missing, check that the file is accessible and its folder isn’t excluded.</p>
+                            <p>Find the video in <strong>Ignored Items</strong> and choose <strong>Restore</strong>. SubtitleManager removes the path from the ignore list and rescans the file. If it’s still missing, check that the file is accessible and its folder isn’t excluded.</p>
                         </details>
                     </section>
                     <section class="studio-box card">
@@ -1692,6 +1698,25 @@
         </div>
     </div>
 
+    <div id="ignore-viewer-panel" class="modal-overlay hidden" data-action="close-modal-on-overlay" data-modal-action="ignore-viewer" aria-hidden="true">
+        <div class="modal modal-large" role="dialog" aria-labelledby="ignore-viewer-heading">
+            <div class="flex align-center justify-between mb-sm">
+                <h3 id="ignore-viewer-heading" class="mb-0">Edit ignored paths</h3>
+                <button class="btn btn-secondary btn-sm" data-modal-initial-focus data-action="close-ignore-viewer">Close</button>
+            </div>
+            <p class="text-secondary small mb-md" id="ignore-viewer-hint">This list includes paths to files that have moved or disappeared. Add or remove one path per line, then save. Your media files stay on disk.</p>
+            <textarea id="ignore-viewer-text" class="ignore-viewer-textarea" aria-label="Ignored paths" aria-describedby="ignore-viewer-hint" spellcheck="false" data-action="render-ignore-viewer-items"></textarea>
+            <div class="flex align-center gap-sm mt-md">
+                <button class="btn btn-primary btn-sm" data-action="save-ignore-viewer" disabled>Save</button>
+                <button class="btn btn-secondary btn-sm" data-action="reload-ignore-viewer">Reload</button>
+            </div>
+            <details class="mt-md">
+                <summary class="cursor-pointer">Remove individual paths</summary>
+                <div id="ignore-viewer-items" class="ignored-list mt-md"></div>
+            </details>
+        </div>
+    </div>
+
     <!-- Retained inventory details modal -->
     <div id="inventory-details-modal" class="modal-overlay hidden" data-action="close-modal-on-overlay" data-modal-action="inventory-details" aria-hidden="true">
         <div class="modal modal-large inventory-details-modal" role="dialog" aria-labelledby="inventory-details-heading">
@@ -1891,9 +1916,9 @@
         </div>
     </div>
 
-    <script src="modules/health.js?v=studio-5"></script>
-    <script src="app.js?v=studio-5"></script>
-    <script type="module" src="modules/bootstrap.js?v=studio-5"></script>
+    <script src="modules/health.js?v=studio-6"></script>
+    <script src="app.js?v=studio-6"></script>
+    <script type="module" src="modules/bootstrap.js?v=studio-6"></script>
     <script type="module" src="modules/setup.js"></script>
 </body>
 

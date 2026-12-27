@@ -343,7 +343,7 @@ function createHarness(options = {}) {
             manualConflictSetDecision,
             clearStatusBarHideTimer,
             confirmation: () => window.confirmation,
-            toggleIgnored,
+            toggleIgnored, loadIgnored, showIgnoredPage,
             toggleDownloadedInventory,
             checkStatus: checkBackgroundStatus,
             syncPolling: syncBackgroundPolling,
@@ -1570,7 +1570,34 @@ ignored.queueIgnored([]);
 ignored.toggleIgnored();
 assert.match(ignored.getNode('ignored-list').textContent, /Loading ignored items/);
 await waitForTask();
-assert.match(ignored.getNode('ignored-list').innerHTML, /No ignored items found/);
+const ignoredRows = () => ignored.getNode('ignored-list').children;
+assert.equal(ignoredRows()[0].children[0].textContent, 'No ignored items found.');
+assert.equal(ignored.getNode('ignored-count').textContent, '0 ignored');
+const ignoredPaths = Array.from({ length: 26 }, (_, i) => ({ path: '/demo/Shows/Example.' + i + '.mkv' }));
+ignoredPaths.push({ path: 'D:\\Films\\Night_Flight.<test>.mkv' });
+ignored.getNode('ignored-page-size').value = '25';
+ignored.queueIgnored(ignoredPaths);
+await ignored.loadIgnored();
+assert.equal(ignored.getNode('ignored-count').textContent, '27 ignored');
+assert.equal(ignoredRows().length, 25);
+ignored.showIgnoredPage(1);
+assert.equal(ignored.getNode('ignored-page-info').textContent, 'Showing 26-27 of 27');
+assert.equal(ignored.getNode('ignored-next').disabled, true);
+assert.equal(ignoredRows()[1].children[1].dataset.path, ignoredPaths[26].path);
+ignored.getNode('ignored-query').value = 'NIGHT flight';
+ignored.showIgnoredPage(0);
+assert.equal(ignored.getNode('ignored-count').textContent, '27 ignored');
+assert.equal(ignoredRows()[0].children[0].children[0].textContent, 'Night Flight <test>');
+assert.equal(ignoredRows()[0].children[1].dataset.path, ignoredPaths[26].path);
+ignored.getNode('ignored-query').value = 'missing';
+ignored.showIgnoredPage(0);
+assert.equal(ignoredRows()[0].children[0].textContent, 'No matching ignored items.');
+ignored.getNode('ignored-query').value = '';
+ignored.showIgnoredPage(1);
+ignored.queueIgnored(ignoredPaths.slice(0, 25));
+await ignored.loadIgnored();
+assert.equal(ignored.getNode('ignored-page-info').textContent, 'Showing 1-25 of 25');
+assert.equal(ignored.getNode('ignored-prev').disabled, true);
 
 const inactive = createHarness({ storage: { mediaCollapsed: 'false', worklistCollapsed: 'false' } });
 await inactive.loadSummary();
