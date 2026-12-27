@@ -106,6 +106,16 @@ Reopen the wizard from **Help → Setup wizard**. Existing installations keep
 their settings. **Skip setup** and **Cancel** leave your configuration unchanged.
 For read-only mounts, skip the wizard and add folders in **Settings → Library**.
 
+## Find settings and manage ignored videos
+
+- Use **Search settings** to find and edit options across tabs. Type `@modified`
+  to see settings that differ from their defaults. Select **Unsaved changes**
+  to review pending edits and jump to a specific field before saving.
+- In **Media Files**, set **View** to **Ignored media** to search and edit the
+  paths skipped during scans and downloads. To bring one video back, choose
+  **Remove individual**, find the video and select **Remove from list**.
+  SubtitleManager rescans it and leaves the file on disk.
+
 ## Storage and permissions
 
 | Container path | What to provide or keep |

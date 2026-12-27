@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.15.0] - 2026-12-27
+
+### Added
+- **Search settings** filters controls across all six tabs as you type. Matching words are highlighted, collapsed groups open automatically and each tab shows its result count. Edit a setting directly in the results.
+- Use the filter button or type `@modified` to find settings that differ from their defaults. Combine it with a search term to narrow the results.
+- **Unsaved changes** shows what you edited since the last save. Select an entry to jump to the field, even inside a collapsed group. Amber markers identify pending edits, and the review hides credential values.
+
+### Changed
+- **Media Files** now has a **View** selector for **Library**, **Ignored media** and **Remove individual**. It replaces the separate Ignored Items panel. You can also open the ignore list from **Settings → Library**.
+- Search the full list of ignored paths and step through matches while editing. To bring back one video, search or sort the paginated **Remove individual** list and choose **Remove from list**. SubtitleManager rescans the file and leaves it on disk.
+- **Media Files**, **Subtitle Health**, **Missing / Upgrade** and **Downloaded Subtitles Inventory** keep the page size and navigation controls below the results. Changing pages returns you to the top of the results.
+
+### Fixed
+- Restored the border around the Media Files list. Aligned the Inventory search and filter controls with the other sections and fixed the layout of labeled Inventory rows on phones.
+
 ## [1.14.2] - 2026-12-26
 
 ### Fixed
