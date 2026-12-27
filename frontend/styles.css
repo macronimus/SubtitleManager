@@ -1711,16 +1711,7 @@ textarea:focus {
     color: var(--accent-warning);
 }
 
-#ignore-draft-status {
-    margin-left: auto;
-}
-
-#ignore-path-count {
-    margin-top: var(--spacing-sm);
-    min-height: 24px;
-}
-
-#media-list, #ignore-viewer-items, #ignore-viewer-text {
+#media-list, #ignore-viewer-items {
     flex: 1;
     min-height: min(160px, 40dvh);
     overflow: auto;
@@ -1742,7 +1733,9 @@ textarea:focus {
 .ignore-viewer-textarea {
     white-space: pre;
     width: 100%;
-    resize: none;
+    height: clamp(230px, 42dvh, 540px);
+    resize: vertical;
+    overflow: auto;
     padding: var(--spacing-sm);
     background: var(--bg-tertiary);
     border: 1px solid var(--border-color);

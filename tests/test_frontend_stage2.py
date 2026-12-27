@@ -26,7 +26,7 @@ class FrontendStage2Contracts(unittest.TestCase):
         self.assertIn(f'studio.css?v={token}"', self.html)
         for script in ("app.js", "modules/health.js", "modules/bootstrap.js"):
             self.assertIn(f'{script}?v={token}"', self.html)
-        for module in ("settings.js", "studio.js", "verification-player.js"):
+        for module in ("api.js", "settings.js", "studio.js", "verification-player.js"):
             self.assertIn(f"./{module}?v={token}'", self.bootstrap)
         self.assertNotIn("stage1-provider-ui", self.html)
         self.assertNotIn("stage1-provider-ui", self.bootstrap)
@@ -42,9 +42,14 @@ class FrontendStage2Contracts(unittest.TestCase):
         media = self.html.split('id="media-section"', 1)[1].split('id="health-section"', 1)[0]
         self.assertEqual(media.count('class="filter-bar mt-md"'), 1)
         selector = media.split('<select id="media-mode"', 1)[1].split('</select>', 1)[0]
-        self.assertEqual(re.findall(r'<option value="([^"]+)"', selector), ['library', 'edit', 'remove'])
-        self.assertIn('for="ignore-find"', media)
-        self.assertIn('id="ignore-viewer-text"', media)
+        self.assertEqual(re.findall(r'<option value="([^"]+)"', selector), ['library', 'excluded'])
+        self.assertIn('data-action="manage-exclusions"', media)
+        self.assertNotIn('id="ignore-viewer-text"', media)
+        settings = self.html.split('id="settings-tab"', 1)[1].split('id="help-tab"', 1)[0]
+        self.assertIn('for="ignore-find"', settings)
+        self.assertIn('id="ignore-viewer-text"', settings)
+        self.assertIn('id="new-excluded-file"', settings)
+        self.assertIn('id="new-excluded-path"', settings)
         self.assertIn('id="ignore-viewer-items"', media)
         self.assertNotIn('value="ignored"', media)
         for name, results in (("media", "media-list"), ("health", "health-rows"),

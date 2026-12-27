@@ -2,11 +2,16 @@ import assert from 'node:assert/strict';
 import { resolveObjectURL } from 'node:buffer';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { requestJson } from '../frontend/modules/api.js';
 import { coverageGaps, matchSettings, pendingFields } from '../frontend/modules/studio.js';
 import { createSettingsFeatureState } from '../frontend/modules/settings.js';
 import { createVerificationPlayerState } from '../frontend/modules/verification-player.js';
 
 const source = fs.readFileSync(new URL('../frontend/app.js', import.meta.url), 'utf8');
+
+// The ignored-paths endpoint returns HTTP 200 with zero bytes for an empty list.
+assert.equal(await requestJson('data:text/plain,', { responseType: 'text' }), '');
+assert.equal(await requestJson('data:application/json,'), null);
 
 class FakeClassList {
     constructor() { this.values = new Set(); }
@@ -336,6 +341,7 @@ function createHarness(options = {}) {
             },
             routes: handlers => { window.testRoutes = handlers; },
             setMediaMode, reloadIgnoreViewer, saveIgnoreViewer, updateIgnoreEditor, removeIgnoreViewerItem, showIgnoredPage,
+            toggleExclusionEditor, addExcludedFile,
             loadSubtitleBackups,
             restoreSubtitleBackup,
             previewManualConflict,
@@ -861,12 +867,12 @@ const outcomeDetails = outcomes.children[0];
 assert.ok(outcomeDetails.open);
 const outcomeText = outcomeDetails.children.map(row => row.textContent).join('\n');
 assert.match(outcomeText, /Small · 1 video skipped below 100 MB/);
-assert.match(outcomeText, /1 folder excluded · 3 video files excluded · 2 video files ignored/);
+assert.match(outcomeText, /1 folder excluded · 3 video files excluded by folder · 2 video files excluded individually/);
 assert.match(outcomeText, /Empty · No supported videos found/);
 assert.match(outcomeText, /Offline · unavailable · permission denied/);
 assert.match(outcomeText, /Ready · 2 videos found/);
 assert.deepEqual(outcomeDetails.children.at(-1).children.map(button => button.textContent),
-    ['Folder settings', 'Exclusions', 'Scan & Performance', 'Review ignored']);
+    ['Folder settings', 'Exclusions', 'Scan & Performance', 'View excluded files']);
 setup.renderScanOutcomes(outcomes, [{ ...scanned, path: 'Ready', candidate_count: 2, returned_count: 2 }]);
 assert.equal(outcomes.children[0].open, false);
 
@@ -1634,6 +1640,10 @@ savedPaths.push(lastPath);
 let failRead = true;
 let failWrite = false;
 ignored.routes({
+    '/api/ignored': ({ body, method }) => {
+        assert.equal(method, 'POST');
+        savedPaths.push(JSON.parse(body).path);
+    },
     '/api/ignored/view': ({ body }) => {
         if (failRead) throw new Error('Unavailable');
         if (body && failWrite) throw new Error('Busy');
@@ -1645,27 +1655,38 @@ ignored.routes({
         savedPaths = savedPaths.filter(path => path !== JSON.parse(body).path);
     }
 });
-await ignored.setMediaMode('edit');
+await ignored.setMediaMode('excluded');
 assert.equal(pathField.readOnly, true);
-assert.ok(ignored.getNode('media-pagination').classList.contains('hidden'));
+assert.equal(ignored.getNode('edit-excluded-files').disabled, true);
+assert.match(ignoredRows()[0].children[0].textContent, /Could not load/);
 failRead = false;
 await ignored.reloadIgnoreViewer();
 assert.equal(pathField.readOnly, false);
 assert.equal(pathField.value, savedPaths.join('\n'));
 assert.equal(ignored.getNode('save-ignore-viewer').disabled, true);
 const view = ignored.getNode('media-mode');
-assert.equal(view.value, 'edit');
+assert.equal(view.value, 'excluded');
 const find = ignored.getNode('ignore-find');
 const found = ignored.getNode('ignore-find-count');
 find.dataset = { action: 'find-ignored', keydownAction: 'find-ignored-keydown' };
 find.closest = () => find;
 pathField.clientHeight = 180;
+pathField.setSelectionRange = (start, end) => { pathField.selection = [start, end]; };
 pathField.style.setProperty = (name, value) => { pathField.style[name] = value; };
 pathField.style.removeProperty = name => { delete pathField.style[name]; };
 const findPaths = text => {
     find.value = text;
     ignored.dispatchDelegatedAction({ type: 'input', target: find });
 };
+findPaths('night flight');
+const settingsRows = () => ignored.getNode('excluded-file-rows').children;
+assert.equal(settingsRows().length, 1);
+assert.equal(settingsRows()[0].children[0].textContent, lastPath);
+assert.equal(settingsRows()[0].children[1].dataset.path, lastPath);
+await ignored.toggleExclusionEditor();
+assert.equal(pathField.hidden, false);
+assert.deepEqual(pathField.selection, [0, 0], 'show the start of the first path when opening the editor');
+assert.equal(ignored.getNode('excluded-file-rows').hidden, true);
 findPaths('EXAMPLE');
 assert.equal(found.textContent, '1 of 26');
 ignored.dispatchDelegatedAction({ type: 'keydown', target: find, key: 'Enter', shiftKey: true, preventDefault() {} });
@@ -1678,11 +1699,7 @@ assert.equal(pathField.style['--found-row'], 26);
 assert.equal(ignored.getNode('ignore-find-next').disabled, true);
 assert.equal(pathField.value, savedPaths.join('\n'), 'finding a path never filters the editable text');
 assert.equal(ignored.getNode('save-ignore-viewer').disabled, true);
-view.value = 'remove';
-view.dataset = { action: 'media-mode' };
-view.closest = () => view;
-ignored.dispatchDelegatedAction({ type: 'change', target: view });
-assert.equal(ignored.callCount('/ignored/view'), 2, 'both modes reuse one saved list');
+assert.equal(ignored.callCount('/ignored/view'), 2, 'the editor reuses the saved file list');
 assert.ok(!ignored.getNode('media-pagination').classList.contains('hidden'));
 ignored.getNode('media-page-size').value = '25';
 ignored.showIgnoredPage(0);
@@ -1694,7 +1711,6 @@ ignored.dispatchDelegatedAction({ type: 'click', target: ignoredNext });
 assert.equal(ignored.getNode('media-page-info').textContent, 'Showing 26-27 of 27');
 assert.equal(ignoredNext.disabled, true);
 assert.equal(ignoredRows()[1].children[1].dataset.path, lastPath);
-await ignored.setMediaMode('edit');
 const draftPaths = savedPaths.slice(0, 25).join('\n');
 pathField.value = draftPaths;
 ignored.updateIgnoreEditor();
@@ -1703,7 +1719,7 @@ assert.equal(pathField.style['--found-row'], undefined);
 findPaths('example.12');
 assert.equal(pathField.style['--found-row'], 12);
 assert.equal(ignored.getNode('save-ignore-viewer').disabled, false);
-await ignored.setMediaMode('remove');
+assert.match(ignored.getNode('ignore-path-count').textContent, /Unsaved paths/);
 assert.ok(ignoredRows()[0].children[1].disabled);
 await ignored.removeIgnoreViewerItem(lastPath);
 assert.equal(ignored.callCount('/ignored/view/item'), 0, 'an unsaved edit cannot be overwritten by removal');
@@ -1712,8 +1728,8 @@ assert.equal(ignored.getNode('filter-query').value, 'Alpha');
 assert.equal(ignored.getNode('sort-by').value, 'date-new');
 assert.equal(ignored.getNode('media-page-size').value, '50');
 assert.equal(ignored.getNode('media-page-info').textContent, 'Showing 1-1 of 1');
-await ignored.setMediaMode('edit');
-assert.equal(pathField.value, draftPaths, 'draft survives a trip through both other modes');
+await ignored.setMediaMode('excluded');
+assert.equal(pathField.value, draftPaths, 'the dashboard does not overwrite the bulk editor');
 assert.equal(ignored.callCount('/ignored/view'), 2);
 failWrite = true;
 await ignored.saveIgnoreViewer();
@@ -1725,7 +1741,8 @@ await ignored.saveIgnoreViewer();
 assert.equal(pathField.value, draftPaths, 'use the saved list after the server removes duplicate paths');
 assert.equal(ignored.getNode('save-ignore-viewer').disabled, true);
 assert.equal(ignored.callCount('/api/settings'), 0);
-await ignored.setMediaMode('remove');
+await ignored.toggleExclusionEditor();
+assert.equal(pathField.hidden, true);
 assert.equal(ignored.getNode('media-page-info').textContent, 'Showing 1-25 of 25');
 assert.equal(ignored.getNode('btn-media-prev').disabled, true);
 savedPaths.push(lastPath);
@@ -1738,9 +1755,31 @@ ignored.showIgnoredPage(0);
 assert.equal(ignoredRows()[0].children[0].children[0].textContent, 'Night Flight <test>');
 assert.equal(ignoredRows()[0].children[1].dataset.path, lastPath);
 await ignored.removeIgnoreViewerItem(lastPath);
-assert.equal(ignoredRows()[0].children[0].textContent, 'No matching ignored items.');
+assert.equal(ignoredRows()[0].children[0].textContent, 'No matching excluded files.');
 assert.equal(pathField.value, savedPaths.join('\n'));
 assert.equal(ignored.callCount('/ignored/view/item'), 1);
+findPaths('');
+ignored.getNode('ignored-query').value = '';
+await ignored.toggleExclusionEditor();
+pathField.value = '';
+await ignored.saveIgnoreViewer();
+assert.deepEqual(savedPaths, []);
+assert.equal(pathField.readOnly, false);
+assert.equal(ignored.getNode('ignore-path-count').textContent, '0');
+await ignored.toggleExclusionEditor();
+assert.equal(settingsRows()[0].textContent, 'No excluded files.');
+const addFile = ignored.getNode('new-excluded-file');
+addFile.value = lastPath;
+await ignored.addExcludedFile();
+assert.equal(addFile.value, '');
+assert.equal(ignoredRows()[0].children[1].dataset.path, lastPath);
+assert.equal(settingsRows()[0].children[1].textContent, 'Restore');
+addFile.value = lastPath;
+await ignored.addExcludedFile();
+assert.deepEqual(savedPaths, [lastPath], 'duplicate exclusions are not added');
+await ignored.removeIgnoreViewerItem(lastPath);
+assert.equal(ignoredRows()[0].children[0].textContent, 'No excluded files.');
+assert.equal(ignored.getNode('edit-excluded-files').disabled, false);
 ignored.clearStatusBarHideTimer();
 
 const inactive = createHarness({ storage: { mediaCollapsed: 'false', worklistCollapsed: 'false' } });

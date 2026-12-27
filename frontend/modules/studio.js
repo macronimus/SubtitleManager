@@ -10,6 +10,7 @@ const icons = {
     cc: 'M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2zM10 10a3 3 0 1 0 0 4m8-4a3 3 0 1 0 0 4',
     lang: 'M3 5h12M9 2v3M5 8c2 4 5 7 8 8M13 5Q11 14 3 17m10 4 4-11 5 11m-7-4h5',
     folder: 'M2 7V5q0-1 2-1h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2zM2 10h20',
+    exclude: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M5 5l14 14',
     shield: 'M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6',
     server: 'M3 3h18v7H3zM3 14h18v7H3zM6 6.5h1M6 17.5h1',
     file: 'M14 2H6a2 2 0 0 0-2 2v16q0 2 2 2h12q2 0 2-2V8zM14 2v6h6M8 13h8M8 17h5',
@@ -240,7 +241,8 @@ function initChangeReview(reveal, checks) {
 // Search labels, configuration keys and static help. Never index entered values.
 const searchAliases = {
     'new-path': 'media folders scan paths add folder',
-    'new-excluded-path': 'excluded scan paths exclude folders',
+    'new-excluded-path': 'Excluded scan paths · Ignore folders',
+    'ignore-find': 'Ignored media · Ignored items · Ignore list · Restore excluded files · Edit video paths in bulk',
     'new-copy-source-prefix': 'copy path mappings source target prefix',
     languages: 'subtitle languages',
     encoding: 'subtitle encoding',
@@ -306,13 +308,14 @@ function searchEntries(resets) {
     for (const tab of document.querySelectorAll('#settings-tab .settings-section:has(> .studio-layout)')) {
         const key = tab.id.slice('settings-panel-'.length);
         const section = tabs[key];
-        const fields = tab.querySelectorAll('.studio-box :is(input[id], select, textarea, #load-subtitle-backups, #preview-next-run, [data-action="review-ignored"])');
+        const fields = tab.querySelectorAll('.studio-box :is(input[id], select, textarea, #load-subtitle-backups, #preview-next-run)');
         for (const field of fields) {
+            if (field.closest('#file-exclusions') && field.id !== 'ignore-find') continue;
             if (field.closest('[data-studio-hidden], .hidden, #path-list, #excluded-path-list, #copy-path-mapping-list, .statistics-filters, .provider-item-credentials') ||
                 field.dataset.providerCredential || field.disabled || field.type === 'password' || field.type === 'range' ||
                 field.id === 'new-copy-target-prefix') continue;
             const box = field.closest('.studio-box');
-            const row = field.closest('.provider-item, .studio-check, .input-group, .automation-rule-requirement, .settings-excluded-paths-block, .settings-copy-mappings-block, #subtitle-backups, .studio-test')
+            const row = field.closest('.provider-item, .studio-check, .input-group, .automation-rule-requirement, .settings-excluded-paths-block, #file-exclusions, .settings-copy-mappings-block, #subtitle-backups, .studio-test')
                 || field.closest('.settings-path-add-row')
                 || field.closest('label') || field.parentElement;
             const label = field.labels?.[0];
@@ -418,7 +421,9 @@ function addSearch(nav, resets, ensureProviders) {
             // Explain a hit like "backup" on the setting labelled "Log File Count".
             const label = field.labels?.[0];
             if (terms.length && label && !hit.labels.some(node => mentions(node.textContent))) {
-                const reason = [field.id.replaceAll('-', '_'), hit.alias, ...hit.options, label.title].find(mentions);
+                const aliases = (hit.alias || '').split(' · ');
+                const reason = aliases.find(alias => terms.every(term => alias.toLowerCase().includes(term)))
+                    || [field.id.replaceAll('-', '_'), ...aliases, ...hit.options, label.title].find(mentions);
                 if (reason) add(hit.rule || label, 'small', 'studio-match-note', reason);
             }
             if (choices) choices.dataset.searchPart = 'result';
@@ -492,15 +497,18 @@ export function mountStudioSettings({ nav, reveal, select, scan, ensureProviders
 
     const [library, scanning] = columns('paths');
     const folders = card(library, 'folder', 'Media folders', byId('path-warning-banner'), byId('settings-folders'));
-    const ignored = add(folders.querySelector('h3'), 'button', 'studio-link', 'Ignored media →');
-    ignored.dataset.action = 'review-ignored';
-    ignored.dataset.mode = 'edit';
     const addRow = byId('new-path').parentElement;
     const browse = disclosure(folders, 'Add a folder', byId('path-mode-help'), addRow);
-    const excluded = disclosure(folders, 'Excluded folders', document.querySelector('.settings-excluded-paths-block'));
-    const excludedCount = add(excluded.querySelector('summary'), 'small', '');
     const run = add(folders, 'button', 'btn btn-secondary', 'Scan');
     run.onclick = scan;
+
+    const exclusions = card(library.parentElement, 'exclude', 'Exclusions');
+    exclusions.id = 'settings-exclusions';
+    add(exclusions.querySelector('h3'), 'button', 'studio-link', 'View excluded files →').dataset.action = 'review-ignored';
+    const excluded = disclosure(exclusions, 'Excluded folders', document.querySelector('.settings-excluded-paths-block'));
+    const excludedCount = add(excluded.querySelector('summary'), 'small', '');
+    const excludedFiles = disclosure(exclusions, 'Excluded files', byId('file-exclusions'));
+    add(excludedFiles.querySelector('summary'), 'small', '').id = 'ignore-path-count';
     const languages = card(library, 'lang', 'Preferred languages');
     link(languages.querySelector('h3'), 'Preferences →', () => select('handling', true));
     const names = new Map([['en', 'English'], ['sl', 'Slovenian'], ['de', 'German'], ['fr', 'French'], ['hr', 'Croatian']]);
@@ -680,7 +688,7 @@ export function mountStudioSettings({ nav, reveal, select, scan, ensureProviders
     const fields = document.querySelectorAll('.studio-layout :is(input[id],select[id],textarea[id])');
     for (const field of fields) {
         if (field.closest('#provider-catalog-list, .statistics-filters')) continue;
-        if (field.closest('#folder-editor, .settings-excluded-paths-block, .settings-copy-mappings-block') ||
+        if (field.closest('#folder-editor, #settings-exclusions, .settings-copy-mappings-block') ||
             ['theme-select', 'languages'].includes(field.id)) continue;
         const checkbox = field.type === 'checkbox';
         const initial = checkbox ? field.defaultChecked :

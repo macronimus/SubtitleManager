@@ -79,11 +79,10 @@ export async function requestJson(url, options = {}) {
             { status: response.status, payload, body, headers: responseHeaders }
         );
     }
-    if (response.status === 204 || !body.trim()) {
-        const decoded = responseType === 'text' ? null : (payloadParsed ? payload : null);
+    if (response.status === 204 || (responseType !== 'text' && !body.trim())) {
         return returnMeta
-            ? { data: decoded, status: response.status, headers: responseHeaders, payload, body }
-            : decoded;
+            ? { data: null, status: response.status, headers: responseHeaders, payload, body }
+            : null;
     }
     const decoded = responseType === 'text' ? body : payload;
     if (responseType === 'text' || payloadParsed) {

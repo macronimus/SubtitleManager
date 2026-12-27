@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SubtitleManager - Automation Dashboard</title>
-    <link rel="stylesheet" href="styles.css?v=studio-11">
-    <link rel="stylesheet" href="studio.css?v=studio-11">
+    <link rel="stylesheet" href="styles.css?v=studio-12">
+    <link rel="stylesheet" href="studio.css?v=studio-12">
     <link rel="stylesheet" href="setup.css">
     <link rel="icon" sizes="16x16 32x32 48x48" href="favicon.ico">
     <link rel="icon" type="image/svg+xml" sizes="any" href="favicon.svg?v=4">
@@ -331,7 +331,6 @@
                         <polyline points="6 9 12 15 18 9"></polyline>
                     </svg>
                     <h3>Media Files</h3>
-                    <span id="ignore-draft-status" class="small text-warning" role="status"></span>
                 </div>
                 <div id="media-content" class="collapsible-content">
                     <!-- Filter & Sort Bar -->
@@ -340,8 +339,7 @@
                             <label for="media-mode" class="small text-secondary">View:</label>
                             <select id="media-mode" class="form-select form-select-sm" data-action="media-mode" autocomplete="off">
                                 <option value="library">Library</option>
-                                <option value="edit">Ignored media</option>
-                                <option value="remove">Remove individual</option>
+                                <option value="excluded">Excluded files</option>
                             </select>
                         </div>
                         <div class="filter-group filter-query-group" data-media-view="library">
@@ -384,18 +382,7 @@
                             <label for="filter-age-custom-input" class="small text-secondary" title="Allowed: N or N[d|w|m|y]. Examples: 7, 14d, 2w, 6m, 1y">Custom:</label>
                             <input id="filter-age-custom-input" type="text" value="6m" class="form-select form-select-sm filter-age-custom-single" placeholder="e.g. 6m" title="Allowed: N or N[d|w|m|y]. Examples: 7, 14d, 2w, 6m, 1y" data-action="apply-filters-input">
                         </div>
-                        <div class="filter-group filter-query-group" hidden data-media-view="edit">
-                            <label for="ignore-find" class="small text-secondary">Search:</label>
-                            <input id="ignore-find" class="filter-query-input" type="search" placeholder="Find in paths..." aria-controls="ignore-viewer-text"
-                                data-action="find-ignored" data-keydown-action="find-ignored-keydown">
-                            <button id="ignore-find-clear" class="btn btn-secondary btn-sm" data-action="clear-ignored-find" disabled>Clear</button>
-                        </div>
-                        <div class="filter-group" hidden data-media-view="edit">
-                            <button id="ignore-find-prev" class="btn btn-secondary btn-sm" data-action="step-ignored-find" data-direction="-1" aria-label="Previous matching path" disabled>Prev</button>
-                            <button id="ignore-find-next" class="btn btn-secondary btn-sm" data-action="step-ignored-find" data-direction="1" aria-label="Next matching path" disabled>Next</button>
-                            <span id="ignore-find-count" class="small text-secondary" role="status"></span>
-                        </div>
-                        <div class="filter-group filter-query-group" hidden data-media-view="remove">
+                        <div class="filter-group filter-query-group" hidden data-media-view="excluded">
                             <label for="ignored-query" class="small text-secondary">Search:</label>
                             <input id="ignored-query" class="filter-query-input" type="search" placeholder="Media name or path" data-action="ignored-search">
                             <button class="btn btn-secondary btn-sm" id="ignored-clear" data-action="clear-ignored-search" disabled>Clear</button>
@@ -410,14 +397,11 @@
                                 <option value="date-old">Oldest Created</option>
                             </select>
                         </div>
-                        <div class="filter-group" hidden data-media-view="edit">
-                            <button class="btn btn-secondary btn-sm" id="reload-ignore-viewer" data-action="reload-ignore-viewer">Reload</button>
-                            <button class="btn btn-primary btn-sm" id="save-ignore-viewer" data-action="save-ignore-viewer" disabled>Save paths</button>
-                        </div>
-                        <div class="filter-group" hidden data-media-view="remove">
+                        <div class="filter-group" hidden data-media-view="excluded">
                             <button class="btn btn-secondary btn-sm" id="refresh-ignored" data-action="refresh-ignored">Refresh</button>
+                            <button class="btn btn-secondary btn-sm" data-action="manage-exclusions">Manage exclusions →</button>
                         </div>
-                        <div class="filter-group" hidden data-media-view="remove">
+                        <div class="filter-group" hidden data-media-view="excluded">
                             <label for="ignored-sort" class="small text-secondary">Sort:</label>
                             <select id="ignored-sort" class="form-select form-select-sm" data-action="ignored-sort">
                                 <option value="name-asc">Name (A-Z)</option>
@@ -437,11 +421,8 @@
                             <p class="text-secondary">Loading detailed media after cached counts…</p>
                         </div>
                     </div>
-                    <span data-media-view="edit" id="ignore-viewer-hint" class="media-selection flex align-center small text-secondary mb-md" hidden>Scans and downloads skip these files. Enter one file path per line.</span>
-                    <textarea data-media-view="edit" id="ignore-viewer-text" class="ignore-viewer-textarea" hidden aria-label="Ignored paths" aria-describedby="ignore-viewer-hint" placeholder="One file path per line" spellcheck="false" wrap="off" readonly data-action="edit-ignored-paths"></textarea>
-                    <span data-media-view="edit" id="ignore-path-count" class="small text-secondary" hidden></span>
-                    <span data-media-view="remove" id="ignored-removal-hint" class="media-selection flex align-center small text-secondary mb-md" hidden>Files stay on disk. Removing a path triggers a rescan.</span>
-                    <div data-media-view="remove" id="ignore-viewer-items" class="media-list" hidden aria-label="Ignored files"></div>
+                    <span data-media-view="excluded" id="ignored-removal-hint" class="media-selection flex align-center small text-secondary mb-md" hidden></span>
+                    <div data-media-view="excluded" id="ignore-viewer-items" class="media-list" hidden aria-label="Excluded files"></div>
                 </div>
                 <div class="dashboard-pagination" id="media-pagination">
                     <p id="media-page-info" class="text-secondary small mb-0" aria-live="polite"></p>
@@ -786,15 +767,36 @@
                             </div>
                         </div>
                         <div class="settings-paths-block settings-excluded-paths-block">
-                            <p class="settings-subsection-title">Excluded Folders</p>
                             <div id="excluded-path-list" class="mb-md">
                                 <!-- Excluded paths will be populated here -->
                             </div>
                             <div class="settings-path-add-row">
-                                <input type="text" id="new-excluded-path" placeholder="Add excluded folder...">
+                                <input type="text" id="new-excluded-path" aria-label="Folder to exclude" placeholder="Add excluded folder...">
                                 <button id="btn-browse-excluded-path" class="btn btn-secondary" data-action="open-path-browser" data-target="excluded">Browse...</button>
                                 <button class="btn btn-secondary" data-action="add-excluded-path">Add</button>
                             </div>
+                            <p class="small text-secondary">Save your settings, then scan to skip these folders and their subfolders.</p>
+                        </div>
+                        <div id="file-exclusions" class="settings-paths-block">
+                            <div class="exclusion-tools">
+                                <label for="ignore-find" class="small text-secondary">Search:</label>
+                                <input id="ignore-find" class="filter-query-input" type="search" placeholder="Name or path" aria-controls="excluded-file-rows ignore-viewer-text" data-action="find-ignored" data-keydown-action="find-ignored-keydown">
+                                <button id="ignore-find-clear" class="btn btn-secondary btn-sm" data-action="clear-ignored-find" disabled>Clear</button>
+                                <button id="ignore-find-prev" class="btn btn-secondary btn-sm" data-action="step-ignored-find" data-direction="-1" aria-label="Previous matching path" hidden>Prev</button>
+                                <button id="ignore-find-next" class="btn btn-secondary btn-sm" data-action="step-ignored-find" data-direction="1" aria-label="Next matching path" hidden>Next</button>
+                                <span id="ignore-find-count" class="small text-secondary" role="status"></span>
+                                <div class="spacer"></div>
+                                <button class="btn btn-secondary btn-sm" id="reload-ignore-viewer" data-action="reload-ignore-viewer">Reload</button>
+                                <button class="btn btn-secondary btn-sm" id="edit-excluded-files" data-action="toggle-exclusion-editor" aria-expanded="false" aria-controls="ignore-viewer-text">Edit paths in bulk</button>
+                                <button class="btn btn-primary btn-sm" id="save-ignore-viewer" data-action="save-ignore-viewer" disabled hidden>Save paths</button>
+                            </div>
+                            <div id="excluded-file-rows" aria-label="Excluded file paths"></div>
+                            <div id="exclude-file-row" class="settings-path-add-row">
+                                <input type="text" id="new-excluded-file" aria-label="File to exclude" placeholder="Full video file path" autocomplete="off">
+                                <button class="btn btn-secondary" id="add-excluded-file" data-action="add-excluded-file">Exclude file</button>
+                            </div>
+                            <textarea id="ignore-viewer-text" class="ignore-viewer-textarea" hidden aria-label="Excluded file paths" aria-describedby="ignore-viewer-hint" placeholder="One video file path per line" spellcheck="false" wrap="off" readonly data-action="edit-ignored-paths"></textarea>
+                            <p id="ignore-viewer-hint" class="small text-secondary">Exclude or restore a file immediately. Files stay on disk.</p>
                         </div>
                         <div class="settings-paths-block settings-copy-mappings-block">
                             <p class="settings-subsection-title">Copy Path Mappings (Source Prefix -> Target Prefix)</p>
@@ -1401,7 +1403,7 @@
                         </details>
                         <details>
                             <summary>Why didn’t a video appear after scanning?</summary>
-                            <p>In <strong>Settings → Library</strong>, check that the folder is enabled and readable. Expand <strong>Last scan by folder</strong> to look for skipped files or errors. Check the minimum video size, excluded folders and <strong>Media Files → Ignored media</strong>.</p>
+                            <p>In <strong>Settings → Library</strong>, check that the folder is enabled and readable. Expand <strong>Last scan by folder</strong> to look for skipped files or errors. Check the minimum video size and review excluded folders and files under <strong>Settings → Library → Exclusions</strong>.</p>
                         </details>
                     </section>
                     <section class="studio-box card">
@@ -1496,16 +1498,18 @@
                         </details>
                     </section>
                     <section class="studio-box card">
-                        <h3 data-icon="reset">Ignored media
-                            <button class="studio-link" data-action="review-ignored">Find ignored files →</button>
+                        <h3 data-icon="exclude">Exclusions
+                            <button class="studio-link" data-action="manage-exclusions">Manage exclusions →</button>
                         </h3>
                         <details>
-                            <summary>What happens when I ignore a video?</summary>
-                            <p>SubtitleManager skips the video during scans and downloads. The video and subtitles remain on disk. In <strong>Media Files</strong>, set <strong>View</strong> to <strong>Ignored media</strong>. Use <strong>Search</strong>, <strong>Prev</strong> and <strong>Next</strong> to find paths, including files that have moved or disappeared. Edit one path per line and choose <strong>Save paths</strong>.</p>
+                            <summary>How do I exclude a folder or a single video?</summary>
+                            <p>Under <strong>Settings → Library → Exclusions</strong>, add a folder, save your settings and scan again. The scan skips that folder and its subfolders.</p>
+                            <p>For one video, choose <strong>Exclude this file</strong> in Media Files or enter its full path under <strong>Excluded files</strong>. Scans and downloads skip the file. The video and subtitles stay on disk.</p>
+                            <p>To change several paths, choose <strong>Edit paths in bulk</strong>. Enter one video path per line, then choose <strong>Save paths</strong>. Scan again to pick up files removed from the list.</p>
                         </details>
                         <details>
-                            <summary>How do I bring an ignored video back?</summary>
-                            <p>In <strong>Media Files → Remove individual</strong>, find the video and choose <strong>Remove from list</strong>. SubtitleManager removes the path from the ignore list and rescans the file. If it’s still missing, check that the file is accessible and its folder isn’t excluded.</p>
+                            <summary>How do I restore an excluded video?</summary>
+                            <p>In <strong>Media Files</strong>, set <strong>View</strong> to <strong>Excluded files</strong>, find the video and choose <strong>Restore</strong>. SubtitleManager removes the file exclusion and rescans the video. A folder exclusion still applies until you disable it and scan again.</p>
                         </details>
                     </section>
                     <section class="studio-box card">
@@ -1772,7 +1776,7 @@
                         <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                     </svg>
                 </button>
-                <button class="btn-icon" title="Ignore this file" aria-label="Ignore this file" data-action="ignore-media-details-item">
+                <button class="btn-icon" title="Exclude this file" aria-label="Exclude this file" data-action="ignore-media-details-item">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="12" cy="12" r="10"></circle>
                         <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
@@ -1909,9 +1913,9 @@
         </div>
     </div>
 
-    <script src="modules/health.js?v=studio-11"></script>
-    <script src="app.js?v=studio-11"></script>
-    <script type="module" src="modules/bootstrap.js?v=studio-11"></script>
+    <script src="modules/health.js?v=studio-12"></script>
+    <script src="app.js?v=studio-12"></script>
+    <script type="module" src="modules/bootstrap.js?v=studio-12"></script>
     <script type="module" src="modules/setup.js"></script>
 </body>
 

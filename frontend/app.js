@@ -6,8 +6,8 @@ const API_BASE = '/api';
 let currentSettings = {};
 let currentMediaFiles = [];
 let mediaMode = 'library';
-const mediaPageSizes = { library: 50, remove: 50 };
-const ignoredMedia = { paths: null, page: 0, findIndex: 0, busy: false, error: '' };
+const mediaPageSizes = { library: 50, excluded: 50 };
+const ignoredMedia = { paths: null, page: 0, findIndex: 0, editing: false, busy: false, error: '' };
 let autoScanStatusInterval = null;
 const automationStatusRequests = { current: null };
 const providerStatusRequests = { current: null };
@@ -170,6 +170,9 @@ const DELEGATED_ACTION_EVENT_TYPES = Object.freeze({
     'scan-settings': 'click',
     'review-media': 'click',
     'review-ignored': 'click',
+    'manage-exclusions': 'click',
+    'toggle-exclusion-editor': 'click',
+    'add-excluded-file': 'click',
     'clear-media-filters': 'click',
     'open-library-count': 'click',
     'clear-worklist-filters': 'click',
@@ -1093,9 +1096,11 @@ function dispatchDelegatedAction(event) {
         case 'save-settings': saveSettings(); break;
         case 'setup-scan': scanSetup(); break;
         case 'scan-settings':
-            showTab('settings');
-            selectSettingsSection(value('section'));
-            document.getElementById(value('control')).focus();
+            revealSettingsField(document.getElementById(value('control')), value('section'));
+            break;
+        case 'manage-exclusions':
+            revealSettingsField(document.getElementById('ignore-find'), 'paths');
+            document.getElementById('settings-exclusions').scrollIntoView({ block: 'start' });
             break;
         case 'review-media':
         case 'review-ignored':
@@ -1103,7 +1108,7 @@ function dispatchDelegatedAction(event) {
             if (activeTabId !== 'dashboard') showTab('dashboard');
             if (activeTabId !== 'dashboard') return;
             revealMediaFiles();
-            setMediaMode(action === 'review-media' ? 'library' : value('mode') || 'remove');
+            setMediaMode(action === 'review-media' ? 'library' : 'excluded');
             refreshVisibleStaleDashboardDetails();
             break;
         case 'clear-media-filters': setMediaFilters(); break;
@@ -1221,11 +1226,11 @@ function dispatchDelegatedAction(event) {
             break;
         }
         case 'media-page-size':
-            if (mediaMode === 'remove') showIgnoredPage(0);
+            if (mediaMode === 'excluded') showIgnoredPage(0);
             else applyFilters();
             break;
         case 'media-page':
-            if (mediaMode === 'remove') {
+            if (mediaMode === 'excluded') {
                 showIgnoredPage(ignoredMedia.page + Number(value('direction')));
                 break;
             }
@@ -1262,6 +1267,8 @@ function dispatchDelegatedAction(event) {
         case 'clear-downloaded-inventory-query': clearDownloadedInventoryQuery(); break;
         case 'downloaded-inventory-page-size': onDownloadedInventoryPageSizeChange(); break;
         case 'downloaded-inventory-page': changeDownloadedInventoryPage(Number(value('direction')) || 0); break;
+        case 'toggle-exclusion-editor': toggleExclusionEditor(); break;
+        case 'add-excluded-file': addExcludedFile(); break;
         case 'edit-ignored-paths': updateIgnoreEditor(); break;
         case 'save-ignore-viewer': saveIgnoreViewer(); break;
         case 'reload-ignore-viewer': reloadIgnoreViewer(); break;
@@ -4132,6 +4139,7 @@ function showTab(tabId) {
     const desktopViewsRendered = syncMobileLiteMode();
     if (tabId === 'dashboard') {
         if (!desktopViewsRendered) renderDashboardCachedViews();
+        if (mediaMode === 'excluded') renderIgnoredList();
         refreshVisibleStaleDashboardDetails();
     }
     if (tabId === 'about') {
@@ -4143,6 +4151,7 @@ function showTab(tabId) {
     syncBackgroundPolling({ immediate: tabId === 'dashboard' });
     if (tabId === 'settings' && isPageVisible()) {
         loadScanSourceHealth();
+        if (studioSettings && !ignoreViewerDirty()) reloadIgnoreViewer();
     }
 }
 
@@ -4297,8 +4306,8 @@ function scanOutcome(source) {
         parts.push(count(source.below_min_size_count, 'video') + ' skipped below ' + source.min_size_bytes / 1048576 + ' MB');
     }
     if (source.excluded_folder_count) parts.push(count(source.excluded_folder_count, 'folder') + ' excluded');
-    if (source.excluded_file_count) parts.push(count(source.excluded_file_count, 'video file') + ' excluded');
-    if (source.ignored_file_count) parts.push(count(source.ignored_file_count, 'video file') + ' ignored');
+    if (source.excluded_file_count) parts.push(count(source.excluded_file_count, 'video file') + ' excluded by folder');
+    if (source.ignored_file_count) parts.push(count(source.ignored_file_count, 'video file') + ' excluded individually');
     return parts.join(' · ') || (source.candidate_count === 0 ? 'No supported videos found' : 'Scan completed');
 }
 
@@ -4325,7 +4334,7 @@ function renderScanOutcomes(container, sources) {
     if (checked.some(source => source.below_min_size_count)) {
         actions.appendChild(smallActionButton('Scan & Performance', 'scan-settings', { section: 'advanced', control: 'min-video-size' }));
     }
-    if (checked.some(source => source.ignored_file_count)) actions.appendChild(smallActionButton('Review ignored', 'review-ignored'));
+    if (checked.some(source => source.ignored_file_count)) actions.appendChild(smallActionButton('View excluded files', 'review-ignored'));
     details.appendChild(actions);
     container.appendChild(details);
 }
@@ -5849,6 +5858,10 @@ function initSettingsSections() {
             await scanMedia();
         }
     });
+    const fileSection = document.getElementById('file-exclusions').closest('details');
+    fileSection.addEventListener('toggle', () => {
+        if (fileSection.open) findIgnoredPath();
+    });
     for (const [key, label] of Object.entries(studioSettings.tabs)) {
         const panel = document.getElementById('settings-panel-' + key);
         const button = document.createElement('button');
@@ -6232,7 +6245,7 @@ function initSettingsDirtyTracking() {
     const handleSettingsChange = (event) => {
         const target = event.target;
         if (!target || !target.id) return;
-        if (transientInputIds.has(target.id)) return;
+        if (transientInputIds.has(target.id) || target.closest('#file-exclusions')) return;
         if (!(target.matches('input') || target.matches('select') || target.matches('textarea'))) return;
         recomputeSettingsDirtyState();
     };
@@ -8675,7 +8688,7 @@ function updateMediaPager(total, offset, limit, count, stale = false, error = ''
         const retry = document.createElement('button');
         retry.className = 'btn btn-secondary btn-sm';
         retry.textContent = 'Retry';
-        retry.dataset.action = mediaMode === 'remove' ? 'refresh-ignored' : 'media-page';
+        retry.dataset.action = mediaMode === 'excluded' ? 'refresh-ignored' : 'media-page';
         retry.dataset.direction = '0';
         info.appendChild(retry);
     }
@@ -8760,7 +8773,7 @@ function renderMediaList(pageFiles) {
                             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                         </svg>
                     </button>
-                    <button class="btn-icon" title="Ignore this file" data-action="ignore-item" data-row-index="${fileIndex}">
+                    <button class="btn-icon" title="Exclude this file" data-action="ignore-item" data-row-index="${fileIndex}">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <circle cx="12" cy="12" r="10"></circle>
                             <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
@@ -8892,23 +8905,21 @@ function ignoredMediaName(path) {
 
 // Keep the tracked library mounted so switching views preserves filters, selection and scroll.
 function setMediaMode(mode) {
-    if (mode === mediaMode || !['library', 'edit', 'remove'].includes(mode)) return;
-    const previous = mediaMode;
+    if (mode === mediaMode || !['library', 'excluded'].includes(mode)) return;
     const size = document.getElementById('media-page-size');
-    if (previous !== 'edit') mediaPageSizes[previous] = Number(size.value) || 50;
-    if (mode !== 'edit') size.value = String(mediaPageSizes[mode]);
+    mediaPageSizes[mediaMode] = Number(size.value) || 50;
+    size.value = String(mediaPageSizes[mode]);
     mediaMode = mode;
     document.getElementById('media-mode').value = mode;
     for (const part of document.querySelectorAll('#media-content [data-media-view]')) {
         part.hidden = part.dataset.mediaView !== mode;
     }
-    document.getElementById('media-pagination').classList.toggle('hidden', mode === 'edit');
     if (mode === 'library') {
         updateMediaControls();
         return;
     }
-    if (previous === 'library' && !ignoredMedia.busy && !ignoreViewerDirty()) return reloadIgnoreViewer();
-    updateIgnoreEditor();
+    if (!ignoredMedia.busy && !ignoreViewerDirty()) return reloadIgnoreViewer();
+    renderIgnoredList();
 }
 
 function ignoreViewerDirty() {
@@ -8916,18 +8927,101 @@ function ignoreViewerDirty() {
     return editor.value !== (editor.defaultValue || '');
 }
 
+async function toggleExclusionEditor() {
+    if (ignoredMedia.busy || !ignoredMedia.paths) return;
+    const editor = document.getElementById('ignore-viewer-text');
+    if (ignoreViewerDirty()) {
+        if (!await confirmAction('Discard unsaved paths?', {
+            body: 'Keep the saved exclusions and discard your edits?', confirmLabel: 'Discard edits'
+        })) return;
+        editor.value = editor.defaultValue;
+    }
+    ignoredMedia.editing = !ignoredMedia.editing;
+    updateIgnoreEditor();
+    if (ignoredMedia.editing) {
+        editor.setSelectionRange(0, 0);
+        editor.focus();
+        findIgnoredPath(0);
+    }
+}
+
+async function addExcludedFile() {
+    const input = document.getElementById('new-excluded-file');
+    const path = input.value.trim();
+    if (!ignoredMedia.paths || ignoredMedia.busy || ignoreViewerDirty()) return;
+    const error = validatePathForCurrentMode(path, 'File path');
+    if (error || /[\\/]$/.test(path) || path === mediaRoot) {
+        showStatus(error || 'Enter a full file path. Use Excluded folders for a folder.', 'warning');
+        input.focus();
+        return;
+    }
+    if (ignoredMedia.paths.some(item => isSameMediaPath(item.path, path))) {
+        showStatus('This file is already excluded.', 'warning');
+        return;
+    }
+    if (await ignoreItem(path)) input.value = '';
+}
+
 function updateIgnoreEditor() {
-    const { paths, busy, error } = ignoredMedia;
+    const { paths, editing, busy, error } = ignoredMedia;
     const dirty = ignoreViewerDirty();
-    document.getElementById('ignore-viewer-text').readOnly = busy || paths === null;
+    const unavailable = busy || paths === null;
+    const editor = document.getElementById('ignore-viewer-text');
+    editor.readOnly = unavailable;
+    editor.hidden = !editing;
+    document.getElementById('excluded-file-rows').hidden = editing;
+    document.getElementById('exclude-file-row').hidden = editing;
+    document.getElementById('new-excluded-file').disabled = unavailable;
+    document.getElementById('add-excluded-file').disabled = unavailable;
+    document.getElementById('ignore-find-prev').hidden = !editing;
+    document.getElementById('ignore-find-next').hidden = !editing;
     document.getElementById('reload-ignore-viewer').disabled = busy;
-    document.getElementById('save-ignore-viewer').disabled = busy || !dirty || paths === null;
+    const toggle = document.getElementById('edit-excluded-files');
+    toggle.disabled = unavailable;
+    toggle.textContent = dirty ? 'Discard edits' : editing ? 'Back to files' : 'Edit paths in bulk';
+    toggle.setAttribute('aria-expanded', String(editing));
+    const save = document.getElementById('save-ignore-viewer');
+    save.hidden = !editing;
+    save.disabled = unavailable || !dirty;
     document.getElementById('refresh-ignored').disabled = busy || dirty;
-    document.getElementById('ignore-path-count').textContent = paths === null
-        ? (busy ? 'Loading\u2026' : 'Unavailable') : paths.length + (paths.length === 1 ? ' saved path' : ' saved paths');
-    document.getElementById('ignore-draft-status').textContent = error || (dirty ? 'Ignored media · Unsaved changes' : '');
-    if (mediaMode === 'edit') findIgnoredPath();
-    if (mediaMode === 'remove') renderIgnoredList();
+    const count = document.getElementById('ignore-path-count');
+    count.textContent = paths === null ? (busy ? 'Loading\u2026' : 'Unavailable')
+        : paths.length + (dirty ? ' \u00b7 Unsaved paths' : '');
+    count.classList.toggle('text-warning', !!error || dirty);
+    const hint = document.getElementById('ignore-viewer-hint');
+    hint.textContent = error || (editing
+        ? 'Enter one file path per line. Save the full list with Save paths, then scan to rediscover removed files.'
+        : 'Excluding a file takes effect immediately. Restore rescans it. Files stay on disk.');
+    hint.classList.toggle('text-warning', !!error);
+    findIgnoredPath();
+    if (activeTabId === 'dashboard' && mediaMode === 'excluded') renderIgnoredList();
+}
+
+function restoreFileButton(path, name) {
+    const button = smallActionButton('Restore', 'remove-ignore-viewer-item', { path });
+    button.disabled = ignoredMedia.busy || ignoreViewerDirty();
+    button.setAttribute('aria-label', 'Restore ' + name);
+    return button;
+}
+
+function renderExcludedFiles(term) {
+    const { paths, busy } = ignoredMedia;
+    const list = document.getElementById('excluded-file-rows');
+    // Keep large file lists out of the collapsed Settings panel.
+    if (list.closest('details')?.open === false) return;
+    list.replaceChildren();
+    const matches = term && paths ? paths.filter(item => item.search.includes(term)) : paths;
+    document.getElementById('ignore-find-count').textContent = term && matches ? matches.length + ' of ' + paths.length : '';
+    if (!matches) return;
+    if (!matches.length) {
+        if (!busy) docNode(list, 'p', term ? 'No matching excluded files.' : 'No excluded files.').className = 'text-secondary';
+        return;
+    }
+    for (const { path, name } of matches) {
+        const row = docNode(list, 'div');
+        docNode(row, 'code', path);
+        row.append(restoreFileButton(path, name));
+    }
 }
 
 // Keep punctuation in displayed titles, but treat common filename separators as spaces in searches.
@@ -8940,6 +9034,8 @@ function findIgnoredPath(step) {
     const editor = document.getElementById('ignore-viewer-text');
     const query = document.getElementById('ignore-find').value;
     const term = ignoredSearchText(query);
+    document.getElementById('ignore-find-clear').disabled = !query;
+    if (!ignoredMedia.editing) return renderExcludedFiles(term);
     const rows = [];
     if (term) {
         editor.value.split('\n').forEach((path, row) => {
@@ -8949,7 +9045,6 @@ function findIgnoredPath(step) {
     const count = rows.length;
     const index = count && step !== 0 ? (ignoredMedia.findIndex + (step || 0) + count) % count : 0;
     ignoredMedia.findIndex = index;
-    document.getElementById('ignore-find-clear').disabled = !query;
     document.getElementById('ignore-find-prev').disabled = count < 2;
     document.getElementById('ignore-find-next').disabled = count < 2;
     document.getElementById('ignore-find-count').textContent = !term ? '' : count ? (index + 1) + ' of ' + count : 'No matches';
@@ -8978,7 +9073,7 @@ async function readIgnoredPaths() {
         ignoredMedia.error = '';
         return true;
     } catch (error) {
-        ignoredMedia.error = 'Could not load paths. Try Reload.';
+        ignoredMedia.error = 'Could not load excluded files. Try again.';
         if (!ignoreViewerDirty()) ignoredMedia.paths = null;
         showStatus(error?.message || 'Failed to load ignored paths. Try Reload.', 'error');
         return false;
@@ -8987,7 +9082,7 @@ async function readIgnoredPaths() {
 
 async function reloadIgnoreViewer() {
     if (ignoredMedia.busy) return;
-    if (ignoreViewerDirty() && !await confirmAction('Reload ignored paths?', {
+    if (ignoreViewerDirty() && !await confirmAction('Reload excluded files?', {
         body: 'Discard your unsaved changes and reload the saved list?', confirmLabel: 'Reload'
     })) return;
     ignoredMedia.busy = true;
@@ -9026,10 +9121,10 @@ async function writeIgnoredPaths(method, body) {
         // The server trims lines and coalesces equivalent paths.
         await loadMedia();
         if (await readIgnoredPaths()) {
-            showStatus(remove ? 'Path removed from ignore list' : 'Ignore list saved', 'success');
+            showStatus(remove ? 'File exclusion removed' : 'File exclusions saved', 'success');
         }
     } catch (error) {
-        showStatus(error?.message || 'Failed to update ignored paths', 'error');
+        showStatus(error?.message || 'Failed to update file exclusions', 'error');
     } finally {
         ignoredMedia.busy = false;
         updateIgnoreEditor();
@@ -9050,8 +9145,8 @@ function renderIgnoredList() {
     const term = ignoredSearchText(query);
     document.getElementById('ignored-clear').disabled = !query;
     const hint = document.getElementById('ignored-removal-hint');
-    hint.textContent = draft ? 'Save or reload your changes in Ignored media before removing a path.'
-        : 'Files stay on disk. Removing a path triggers a rescan.';
+    hint.textContent = draft ? 'Save or discard your bulk edits in Settings → Library → Exclusions before restoring a file.'
+        : 'Restore rescans the file. Folder exclusions still apply.';
     hint.classList.toggle('text-warning', draft);
     const matches = (paths || []).filter(item => item.search.includes(term));
     const direction = document.getElementById('ignored-sort').value === 'name-desc' ? -1 : 1;
@@ -9067,8 +9162,8 @@ function renderIgnoredList() {
     if (!page.length) {
         const row = docNode(list, 'div');
         row.className = 'media-item';
-        const message = paths === null ? (busy ? 'Loading ignored paths\u2026' : error)
-            : term ? 'No matching ignored items.' : 'No ignored items found.';
+        const message = paths === null ? (busy ? 'Loading excluded files\u2026' : error)
+            : term ? 'No matching excluded files.' : 'No excluded files.';
         docNode(row, 'p', message).className = 'text-secondary';
         return;
     }
@@ -9079,22 +9174,19 @@ function renderIgnoredList() {
         info.className = 'media-info';
         docNode(info, 'p', name).className = 'media-name';
         docNode(info, 'p', path).className = 'media-path';
-        const remove = smallActionButton('Remove from list', 'remove-ignore-viewer-item', { path });
-        remove.disabled = busy || draft;
-        remove.setAttribute('aria-label', 'Remove ' + name + ' from ignore list');
-        row.append(remove);
+        row.append(restoreFileButton(path, name));
     }
 }
 
 async function ignoreItem(path) {
     if (ignoreViewerDirty() || ignoredMedia.busy) {
-        showStatus(ignoredMedia.busy ? 'The ignore list is busy. Try again shortly.'
-            : 'Save or reload your changes in Ignored media first.', 'warning');
+        showStatus(ignoredMedia.busy ? 'File exclusions are busy. Try again shortly.'
+            : 'Save or discard your bulk edits in Settings → Library → Exclusions first.', 'warning');
         return false;
     }
     const pendingToken = beginMediaItemPending(path, 'ignore');
     ignoredMedia.busy = true;
-    if (mediaMode !== 'library') updateIgnoreEditor();
+    updateIgnoreEditor();
     try {
         await requestJson(`${API_BASE}/ignored`, {
             method: 'POST',
@@ -9102,14 +9194,14 @@ async function ignoreItem(path) {
             body: JSON.stringify({ path })
         });
         await loadMedia({ silent: true });
-        showStatus('Item ignored', 'success');
+        showStatus('File excluded', 'success');
         return true;
     } catch (error) {
         console.error('Ignore failed:', error);
-        showStatus(error?.message || 'Failed to ignore item', 'error');
+        showStatus(error?.message || 'Failed to exclude file', 'error');
         return false;
     } finally {
-        if (mediaMode !== 'library') await readIgnoredPaths();
+        if (activeTabId === 'settings' || mediaMode === 'excluded' || ignoredMedia.paths !== null) await readIgnoredPaths();
         ignoredMedia.busy = false;
         updateIgnoreEditor();
         finishMediaItemPending(pendingToken);
@@ -11397,6 +11489,8 @@ function renderExcludedPathList() {
     list.querySelectorAll('[data-index]').forEach((element) => {
         const entry = paths[Number(element.dataset.index)];
         if (!entry) return;
+        const label = { 'toggle-excluded-path': 'Exclude folder', 'update-excluded-path': 'Excluded folder', 'remove-excluded-path': 'Remove folder exclusion for' };
+        element.setAttribute('aria-label', label[element.dataset.action] + ' ' + entry.path);
         if (element.type === 'checkbox') element.checked = !!entry.enabled;
         if (element.dataset.action === 'update-excluded-path') element.value = String(entry.path || '');
     });
